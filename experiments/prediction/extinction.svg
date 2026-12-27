@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 330" role="img" aria-labelledby="title">
+<title id="title">Extinction by foraging strategy in the independent replication</title>
+<rect width="780" height="330" fill="#102325" rx="15"/>
+<g font-family="system-ui,sans-serif" font-size="15" fill="#ebf7f5">
+<text x="26" y="37" font-size="22" font-weight="bold">Extinction after 160 seconds</text>
+<text x="26" y="63" fill="#afc7c7">100 fresh seeds per strategy · 2.5 food/s · 100% volatility · shorter bars are better</text>
+<text x="26" y="149">C0  Reactive</text>
+<text x="173" y="106" font-weight="bold">Standard landscape</text>
+<rect x="173" y="134" width="120" height="20" rx="3" fill="#b5c7cd"/>
+<text x="302" y="149">24%</text>
+<text x="482" y="106" font-weight="bold">Three fixed patches</text>
+<rect x="482" y="134" width="220" height="20" rx="3" fill="#b5c7cd"/>
+<text x="711" y="149">44%</text>
+<text x="26" y="192">C1  Spatial</text>
+<rect x="173" y="177" width="155" height="20" rx="3" fill="#9ad6ff"/>
+<text x="337" y="192">31%</text>
+<rect x="482" y="177" width="145" height="20" rx="3" fill="#9ad6ff"/>
+<text x="636" y="192">29%</text>
+<text x="26" y="235">Repeat visits</text>
+<rect x="173" y="220" width="150" height="20" rx="3" fill="#87efbf"/>
+<text x="332" y="235">30%</text>
+<rect x="482" y="220" width="135" height="20" rx="3" fill="#87efbf"/>
+<text x="626" y="235">27%</text>
+<text x="26" y="278">C2  Predictive</text>
+<rect x="173" y="263" width="105" height="20" rx="3" fill="#ffcb85"/>
+<text x="287" y="278">21%</text>
+<rect x="482" y="263" width="195" height="20" rx="3" fill="#ffcb85"/>
+<text x="686" y="278">39%</text>
+</g></svg>

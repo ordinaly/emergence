@@ -1,7 +1,7 @@
 class World {
  static behaviour = ['curiosity','sociability','riskTolerance']
  static defaults = {
-   sites:0,retention:18,wait:3,
+   predict:0,threshold:2,halfLife:12,sites:0,retention:18,wait:3,
    dynamic:false,year:80,seasonality:65,drift:6,contrast:35,
    regime:30,volatility:35,droughtEvery:45,droughtLength:12,droughtRadius:175,
    curiosityEffect:75,socialEffect:60,riskEffect:2,
@@ -16,6 +16,7 @@ class World {
  constructor(seed=47,count=18,settings={}){
  this.p={...World.defaults,...settings,seed,count}
  this.behaviourSeed=seed^0x3cf729
+ this.signals=0
  this.returns=0
  this.emptyReturns=0
  this.returnTicks=0
@@ -321,16 +322,49 @@ class World {
  remember(o,f){
    if(!this.p.sites)return
    // Consolidate nearby meals. Never keep a reference to a moving resource.
+   const site={x:f.x,y:f.y,tick:this.tick}
+   if(this.p.predict){
+     const prior=o.places.find(s=>this.offset(f,s).d2<=30**2)
+     const gap=prior?(this.tick-prior.tick)/30:0
+     site.hits=(prior?.hits??0)+1
+     site.misses=prior?.misses??0
+     site.reward=((prior?.reward??0)*(site.hits-1)+this.mealValue(f.x))/site.hits
+     site.interval=site.hits<=2?gap:prior.interval*.5+gap*.5
+   }
    o.places=o.places.filter(s=>this.offset(f,s).d2>30**2)
-   o.places.unshift({x:f.x,y:f.y,tick:this.tick})
+   o.places.unshift(site)
    this.prune(o)
+ }
+ // A heuristic learned only from this cell's observations. No patch or food lookup.
+ forecast(o,s){
+   if(!this.p.pace||!s.hits||s.hits<2)return 0
+   const p=this.p,c=o.cells[0],g=o.genes
+   const age=(this.tick-s.tick)/30
+   const elapsed=(this.tick-(s.checked??s.tick))/30
+   const travel=Math.sqrt(this.offset(c,s).d2)/((.49+.15*g.speed)*p.pace/100)
+   const ready=1-Math.exp(-(elapsed+travel/30)/Math.max(.5,s.interval))
+   const confidence=(s.hits-1)/(s.hits+s.misses)*2**(-age/p.halfLife)
+   const cost=travel*(p.basal+p.moveCost*g.speed**2+p.eyeCost*g.sight)/1000
+   return s.reward*confidence*ready-cost
+ }
+ chooseSite(o,range){
+   const p=this.p,c=o.cells[0]
+   let best=null,value=p.threshold
+   for(const s of o.places){
+     if(this.tick-(s.checked??s.tick)<30*p.wait||this.offset(c,s).d2<=range**2)continue
+     if(!p.predict)return s
+     if(p.repeatOnly){if(s.hits>=2)return s;continue}
+     const score=this.forecast(o,s)
+     if(score>value){best=s;value=score}
+   }
+   return best
  }
  revisit(o){
    const c=o.cells[0],p=this.p
    if(!p.sites||!o.places.length||!p.pace||!p.turn)return false
    const range=Math.max(p.reach,(30+8*o.genes.sight)*p.vision/100)
    if(!o.destination){
-     const site=o.places.find(s=>this.tick-s.tick>=30*p.wait&&this.offset(c,s).d2>range**2)
+     const site=this.chooseSite(o,range)
      if(!site)return false
      o.destination=site
      o.returns++
@@ -339,7 +373,10 @@ class World {
    const {dx,dy,d2}=this.offset(c,o.destination)
    // Called only when no meal is visible. Discard a checked, empty location.
    if(d2<=range**2){
-     o.places.splice(o.places.indexOf(o.destination),1)
+     if(p.predict){
+       o.destination.misses++
+       o.destination.checked=this.tick
+     }else o.places.splice(o.places.indexOf(o.destination),1)
      o.destination=null
      this.emptyReturns++
      return false
@@ -368,7 +405,10 @@ class World {
  c.flash=Math.max(0,c.flash-.05)
  const meal=best<p.reach**2?this.mealValue(this.food[target].x):0
  if(o.places.length)this.prune(o)
- if(target>=0)o.destination=null
+ if(target>=0){
+   if(o.destination&&this.offset(this.food[target],o.destination).d2<=30**2)this.signals++
+   o.destination=null
+ }
  if(meal){this.remember(o,this.food[target]);o.action="Feeding";this.food.splice(target,1);c.energy+=meal;this.meals++;c.flash=1}
  else if(target>=0){o.action="Seeking food";c.a+=Math.max(-p.turn/100,Math.min(p.turn/100,Math.atan2(Math.sin(angle-c.a),Math.cos(angle-c.a))))
  }else if(!this.revisit(o))this.roam(o)

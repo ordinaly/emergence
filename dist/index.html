@@ -24,7 +24,7 @@ dialog label{font:14px system-ui;color:#deeae6}dialog input[type=range]{margin:5
 @media(max-width:600px){header{flex-wrap:wrap;gap:9px}nav{flex-wrap:wrap}dialog article{padding:12px}dialog footer{padding:10px}}
 button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:12px}#market h2{font-size:15px}#weather{white-space:pre-line;color:#b9ded2}#climateSettings{margin-bottom:12px}#environment{color:var(--mint)}
 </style><link rel="stylesheet" href="analytics.css"><link rel="stylesheet" href="lab.css">
-<header><h1><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#8cf1c0" stroke-width="1.8"><circle cx="18" cy="18" r="15"/><ellipse cx="18" cy="18" rx="7" ry="15" transform="rotate(45 18 18)"/><circle cx="14" cy="22" r="3" fill="#8cf1c0"/><circle cx="23" cy="13" r="2"/></svg>Emergence <small>v0.12</small></h1>
+<header><h1><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#8cf1c0" stroke-width="1.8"><circle cx="18" cy="18" r="15"/><ellipse cx="18" cy="18" rx="7" ry="15" transform="rotate(45 18 18)"/><circle cx="14" cy="22" r="3" fill="#8cf1c0"/><circle cx="23" cy="13" r="2"/></svg>Emergence <small>v0.13</small></h1>
 <nav><button id="openLab">Laboratory</button><button id="viewStats">Analytics</button><button id="configure">☷ Parameters</button><button id="reset" title="Restart original world" aria-label="Restart original world">↺</button><select id="speed" aria-label="Simulation speed"><option>0.5×</option><option selected>1×</option><option>2×</option><option>5×</option></select><button id="pause">Ⅱ　Pause</button></nav></header>
 <main><section><div class="field"><canvas id="pond" width="1800" height="1260" aria-label="Living ecosystem"></canvas></div>
 <footer class="row"><div class="tools"><button class="active">◎ Inspect</button><button>＋ Food</button><button>＋ Organism</button></div><span class="mono" id="clock"></span></footer><p id="hint">Select a cell to see its five traits and current behaviour.</p></section>
@@ -82,6 +82,10 @@ button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:1
  <form id="protocol">
  <fieldset id="labFields">
  <label>Experiment<select id="design">
+ <option value="prediction">C0 Reactive vs C2 Predictive</option>
+ <option value="forecast">C1 Spatial vs C2 Predictive</option>
+ <option value="repeat">C0 Reactive vs Repeat</option>
+ <option value="selective">Repeat vs C2 Predictive</option>
  <option value="spatial">Spatial memory off vs on</option>
  <option value="climate">Stable vs dynamic</option>
  <option value="learning">Fixed vs contextual learning</option>

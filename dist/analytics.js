@@ -52,10 +52,10 @@ function renderAnalytics(){
     [['births','deaths'],['Births','Deaths']],
     [['trades','declined'],['Swaps','Refusals']],
     [['memoryChanges','contextChanges','riskChanges'],['Memory','Context','Risk']],
-    [['returns','emptyReturns'],['Routes started','Empty checks']]
+    [['returns','emptyReturns','signals'],['Started','Empty','Food nearby']]
   ][$('series').selectedIndex]
   lines('eco',rows,keys,labels)
-  $('ecoNote').textContent=$('series').selectedIndex===4?'Cumulative routes and empty checks. Routes may also end when food appears, memory expires or a cell dies. The difference is not a success count.':$('series').selectedIndex===0?`Run low · ${r.minimum} cells at ${r.minimumSeconds.toFixed(1)} s. Food counts available pieces.`:$('series').selectedIndex===3?'Cumulative decisions changed vs no memory, general memory only or neutral risk. Counts can overlap.':'Cumulative counts since the last restart.'
+  $('ecoNote').textContent=$('series').selectedIndex===4?'Food nearby counts routes interrupted by sight of food within 30 units of the target. The cell may never eat it. Other routes can expire or end early.':$('series').selectedIndex===0?`Run low · ${r.minimum} cells at ${r.minimumSeconds.toFixed(1)} s. Food counts available pieces.`:$('series').selectedIndex===3?'Cumulative decisions changed vs no memory, general memory only or neutral risk. Counts can overlap.':'Cumulative counts since the last restart.'
   lines('supply',rows,['target','grown'],['Target / s','Grown / s'])
   $('weatherNote').textContent=r.season+' · '+(r.volatile?'Volatile':'Calm')+' · '+r.droughts+' droughts · '+r.lostFood+' food removed. Orange bands show droughts. Growth counts new natural food in the preceding second.'
   const regional=$('regional').selectedIndex?'Food':'Cells'

@@ -1,5 +1,8 @@
 const groups = {
-  Spatial: ['Cells remember their own meals. Visible food wins. Otherwise they return to recent locations outside their sight, checking each until it is empty or forgotten. Zero sites disables spatial memory. A wait as long as retention prevents returns.',
+  Spatial: ['Zero sites gives reactive foraging (C0). With sites enabled, prediction off (0) selects recent meals (C1). Prediction on (1) requires two nearby meals and a forecast above the threshold after travel costs (C2). Visible food always wins. A wait as long as retention prevents returns.',
+    ['predict','Prediction (0 off, 1 on)',0,1],
+    ['threshold','Minimum net energy',0,30,.5],
+    ['halfLife','Confidence half-life (s)',1,90],
     ['sites','Remembered sites',0,8],
     ['retention','Forget after (s)',1,90],
     ['wait','Minimum age to revisit (s)',0,30]],
@@ -77,7 +80,7 @@ function checkChanges(){
   const invalid=$('controls').querySelector(':invalid')
   $('apply').disabled=restart||!!invalid
   $('restart').disabled=!!invalid
-  $('note').textContent=invalid?'Enter a valid value within the indicated range.':restart?'Initial conditions changed. Restart to apply.':'Apply live keeps the population. Restart begins a fresh run.'
+  $('note').textContent=draft.predict!==config.predict&&!invalid&&!restart?'Switching prediction clears remembered locations.':invalid?'Enter a valid value within the indicated range.':restart?'Initial conditions changed. Restart to apply.':'Apply live keeps the population. Restart begins a fresh run.'
 }
 function renderControls(){
   $('environment').value=draft.dynamic?'dynamic':'stable'
@@ -113,9 +116,13 @@ $('configure').onclick=()=>{draft={...config};renderControls();dialog.showModal(
 $('climateSettings').onclick=()=>{active='Climate';$('configure').onclick()}
 $('environment').onchange=()=>{draft.dynamic=$('environment').value==='dynamic';checkChanges()}
 $('closeSettings').onclick=()=>dialog.close()
-$('defaults').onclick=()=>{draft={...World.defaults,dynamic:true,sites:3};renderControls()}
+$('defaults').onclick=()=>{draft={...World.defaults,dynamic:true,sites:3,predict:1};renderControls()}
 $('restart').onclick=()=>{config=draft;start(config.count);dialog.close()}
 $('apply').onclick=()=>{
+  if(config.predict!==draft.predict)for(const o of w.life){
+    o.destination=null
+    o.places=[]
+  }
   config=draft
   Object.assign(w.p,config)
   for(const o of w.life)w.prune(o)

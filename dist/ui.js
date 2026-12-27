@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id),canvas=$('pond'),ctx=canvas.getContext('2d'),g=$('graph').getContext('2d')
 ctx.scale(1.8,1.8)
 let w,selected,historyData,paused=false,mode=0,acc=0,last=performance.now()
-let config={...World.defaults,dynamic:true,sites:3}
+let config={...World.defaults,dynamic:true,sites:3,predict:1}
 function start(n){
  w=new World(config.seed,n,config)
  w.metrics=new Metrics(w)
@@ -109,7 +109,7 @@ function draw(){
  dot(3,-.5,5,'#ffab46');dot(4,-1.5,2.6,'#ffe4a1');dot(-5,2,2,'#ffc068');dot(-3,-4,1,'#ffdc87');ctx.restore()
  }
  if(selected&&w.life.includes(selected))drawSites(selected)
- $('placesStatus').textContent=config.sites?'Spatial memory · '+w.returns+' routes · '+w.emptyReturns+' empty checks':'Spatial memory off'
+ $('placesStatus').textContent=config.sites?(config.predict?'C2 Predictive':'C1 Spatial')+' · '+w.returns+' routes · '+w.signals+' food sightings · '+w.emptyReturns+' empty checks':'C0 Reactive'
  for(let key of ['births','deaths'])$(key).textContent=w[key]
  $('pop').textContent=w.life.length;$('food').textContent=w.food.length
  $('clock').textContent='Seed '+config.seed+' · '+Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
@@ -124,7 +124,7 @@ function draw(){
    `Family #${w.metrics.archive.records.get(o.id).root} · Gen ${o.gen} · ${o.exchanges} trades · Energy ${o.cells[0].energy.toFixed(1)}
 ${o.action}
 Sites ${o.places.length}/${config.sites} · ${o.returns} return attempts
-${o.places.map((s,i)=>'#'+(i+1)+' · '+((w.tick-s.tick)/30).toFixed(1)+'s ago'+(o.destination===s?' · target':'')).join('\n')}
+${o.places.map((s,i)=>'#'+(i+1)+' · '+((w.tick-s.tick)/30).toFixed(1)+'s ago'+(config.predict?' · '+s.hits+' meals · '+s.misses+' empty'+(s.hits>1?' · '+w.forecast(o,s).toFixed(1)+' net energy':' · learning'):'')+(o.destination===s?' · target':'')).join('\n')}
 Curiosity ${o.genes.curiosity}/5 · Sociability ${o.genes.sociability}/5
 Risk tolerance ${o.genes.riskTolerance}/5
 Speed ${o.genes.speed} · Ideal ${w.ideal(o,'speed').toFixed(2)}

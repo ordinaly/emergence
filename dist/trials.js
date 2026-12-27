@@ -24,9 +24,14 @@ function trialEngine(World){
   function prepare(plan,seed,arm){
     const p={...plan.config}
     let exchange=plan.exchange
-    if(plan.mode==='spatial'){
+    const designs={spatial:['C0','C1'],prediction:['C0','C2'],forecast:['C1','C2'],
+      selective:['repeat','C2'],repeat:['C0','repeat']}
+    if(Object.hasOwn(designs,plan.mode)){
+      const strategy=designs[plan.mode][arm]
       p.dynamic=true
-      p.sites=arm?(p.sites||3):0
+      p.repeatOnly=strategy==='repeat'
+      p.predict=Number(strategy==='C2'||p.repeatOnly)
+      p.sites=strategy==='C0'?0:(p.sites||3)
     }
     if(plan.mode==='climate')p.dynamic=arm===1
     if(plan.mode==='learning'||plan.mode==='general'){
@@ -63,7 +68,7 @@ function trialEngine(World){
       if(sec%20===0)progress(sec)
     }
     const result={seed,arm,...series.at(-1),minimum:w.minimum,births:w.births,
-      returns:w.returns,emptyReturns:w.emptyReturns,returnSeconds:w.returnTicks/30,
+      signals:w.signals,returns:w.returns,emptyReturns:w.emptyReturns,returnSeconds:w.returnTicks/30,
       meanPopulation:total/(30*plan.duration),secondsBelowFive:low/30,memoryFlips:w.changed,
       deaths:w.deaths,meals:w.meals,swaps:w.trades,extinct:Number(!w.life.length)}
     for(const key of keys)result[key]=w.life.length?w.life.reduce((s,o)=>s+o.genes[key],0)/w.life.length:null
