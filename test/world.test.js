@@ -55,6 +55,7 @@ function encounter() {
   const [a, b] = w.life
   a.genes = {speed: 2, sight: 4}
   b.genes = {speed: 5, sight: 4}
+  w.p.policy = "automatic"
   w.tick = 90
   return w
 }
@@ -101,4 +102,60 @@ test('offspring inherit the post-trade genome by value with bounded mutation', (
     assert.ok(Math.abs(child.genes[key] - a.genes[key]) <= 1)
     assert.ok(child.genes[key] >= 1 && child.genes[key] <= 5)
   }
+})
+
+function offer() {
+  const w = encounter()
+  Object.assign(w.p, {policy: 'mutual', variation: 2, urgency: 0})
+  const [a,b] = w.life
+  a.bias = 1
+  b.bias = -1
+  return w
+}
+
+test('both partners can gain from a swap, including the one taking lower speed', () => {
+  const w = offer()
+  w.trade()
+  assert.equal(w.trades, 1)
+  assert.deepEqual(w.life.map(o=>o.genes.speed), [5,2])
+  assert.equal(w.events[0].left,10)
+  assert.equal(w.events[0].right,10)
+})
+
+test('one veto preserves traits and energy and sets the retry delay', () => {
+  const w = offer()
+  w.life[1].bias = 1
+  w.trade()
+  assert.equal(w.rejected,1)
+  assert.equal(w.trades,0)
+  assert.deepEqual(w.life.map(o=>o.genes.speed), [2,5])
+  assert.ok(w.life.every(o=>o.cells[0].energy===62 && o.ready===180))
+  assert.ok(w.events[0].left>0 && w.events[0].right<0)
+})
+
+test('a score equal to the configured minimum is insufficient', () => {
+  const w = offer()
+  w.p.margin = 10
+  w.trade()
+  assert.equal(w.rejected,1)
+})
+
+test('depleted energy shifts the same individual toward sight', () => {
+  const w = new World()
+  const o = w.life[0]
+  o.bias = 0
+  o.cells[0].energy = 100
+  const high = w.ideal(o,'sight')
+  o.cells[0].energy = 20
+  assert.ok(w.ideal(o,'sight') > high)
+})
+
+test('custom world can start with no food and no movement', () => {
+  const w = new World(88,2,{food:0,rate:0,pace:0,energy:45})
+  const c = w.life[0].cells[0]
+  const x = c.x
+  advance(w,1)
+  assert.equal(w.food.length,0)
+  assert.ok(Math.abs(x-c.x)<1e-9)
+  assert.ok(c.energy<45)
 })

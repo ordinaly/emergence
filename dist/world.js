@@ -1,65 +1,101 @@
 class World {
- constructor(seed=47,count=18){
- this.seed=seed; this.food=[]; this.life=[]; this.tick=this.births=this.deaths=this.id=this.meals=0; this.rate=5;this.credit=0
+ static defaults = {
+   seed:47,count:18,food:210,patches:13,cluster:58,rate:5,meal:16,reach:11,
+   energy:62,split:112,mutation:10,basal:55,moveCost:3,eyeCost:6,
+   pace:100,vision:100,turn:19,wander:34,
+   radius:35,fee:2,reserve:12,delay:8,maturity:3,retry:3,
+   variation:1.7,urgency:1.4,importance:4,margin:0,policy:'mutual'
+ }
+ constructor(seed=47,count=18,settings={}){
+ this.p={...World.defaults,...settings,seed,count}
+ this.rejected=0
+ this.preferenceSeed=seed^0x6315
+ this.seed=seed; this.food=[]; this.life=[]; this.tick=this.births=this.deaths=this.id=this.meals=0; this.rate=this.p.rate;this.credit=0
  this.tradeSeed=seed
  this.exchangeEnabled=true
  this.trades=0
  this.events=[]
- this.patches=Array.from({length:13},()=>[this.rand()*1000,this.rand()*700])
- for(let i=0;i<210;i++)this.grow()
+ this.patches=Array.from({length:this.p.patches},()=>[this.rand()*1000,this.rand()*700])
+ for(let i=0;i<this.p.food;i++)this.grow()
  for(let i=0;i<count;i++)this.add()
  }
  rand(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296}
  grow(x,y){
  if(this.food.length>=550)return
- if(x==null){let [a,b]=this.patches[Math.floor(this.rand()*13)]
- if(this.rand()<.58){x=a+(this.rand()+this.rand()-1)*100;y=b+(this.rand()+this.rand()-1)*90}
+ if(x==null){let [a,b]=this.patches[Math.floor(this.rand()*this.p.patches)]
+ if(this.rand()<this.p.cluster/100){x=a+(this.rand()+this.rand()-1)*100;y=b+(this.rand()+this.rand()-1)*90}
  else{x=this.rand()*1000;y=this.rand()*700}}
  this.food.push({x:(x+1000)%1000,y:(y+700)%700,r:1.8+this.rand()*2})
  }
- add(x=this.rand()*1000,y=this.rand()*700,energy=62,gen=1,parent=null){
+ add(x=this.rand()*1000,y=this.rand()*700,energy=this.p.energy,gen=1,parent=null){
  if(this.life.length>=250)return
  const gene=value=>parent
-   ? Math.max(1,Math.min(5,value+(this.rand()<.1?(this.rand()<.5?-1:1):0)))
+   ? Math.max(1,Math.min(5,value+(this.rand()<this.p.mutation/100?(this.rand()<.5?-1:1):0)))
    : 1+Math.floor(this.rand()*5)
  const genes={speed:gene(parent?.genes.speed),sight:gene(parent?.genes.sight)}
- this.life.push({id:++this.id,gen,genes,ready:this.tick+90,exchanges:0,cells:[{x,y,a:this.rand()*6.283,energy,flash:0}]})
+ this.preferenceSeed=(Math.imul(this.preferenceSeed,1664525)+1013904223)>>>0
+ const bias=this.preferenceSeed/2147483648-1
+ this.life.push({id:++this.id,gen,genes,bias,ready:this.tick+30*this.p.maturity,exchanges:0,cells:[{x,y,a:this.rand()*6.283,energy,flash:0}]})
  }
- // Each encounter swaps one distinct trait. The pair keeps both values in circulation.
+ // Hunger shifts the preferred balance toward sight and away from costly speed.
+ ideal(o,key){
+   const p=this.p
+   const hunger=1-2*Math.min(1,o.cells[0].energy/p.split)
+   const tilt=p.variation*o.bias-p.urgency*hunger
+   return Math.max(1,Math.min(5,3+(key==='speed'?tilt:-tilt)))
+ }
+ quote(o,key,incoming){
+   const ideal=this.ideal(o,key)
+   const improvement=Math.abs(o.genes[key]-ideal)-Math.abs(incoming-ideal)
+   return this.p.importance*improvement-this.p.fee
+ }
  trade(){
+   const p=this.p
+   const eligible=o=>o.ready<=this.tick&&o.cells[0].energy>=p.reserve&&o.cells[0].energy>p.fee
    for(let i=0;i<this.life.length;i++){
      const a=this.life[i],u=a.cells[0]
-     if(a.ready>this.tick||u.energy<12)continue
+     if(!eligible(a))continue
      for(let j=i+1;j<this.life.length;j++){
        const b=this.life[j],v=b.cells[0]
-       if(b.ready>this.tick||v.energy<12)continue
+       if(!eligible(b))continue
        const dx=Math.abs(u.x-v.x),dy=Math.abs(u.y-v.y)
-       if(Math.min(dx,1000-dx)**2+Math.min(dy,700-dy)**2>35**2)continue
+       if(Math.min(dx,1000-dx)**2+Math.min(dy,700-dy)**2>p.radius**2)continue
        const options=['speed','sight'].filter(key=>a.genes[key]!==b.genes[key])
        if(!options.length)continue
        this.tradeSeed=(Math.imul(this.tradeSeed,1664525)+1013904223)>>>0
        const key=options[Math.floor(this.tradeSeed/4294967296*options.length)]
        const from=a.genes[key],to=b.genes[key]
-       a.genes[key]=to
-       b.genes[key]=from
+       const left=this.quote(a,key,to),right=this.quote(b,key,from)
+       const automatic=p.policy==='automatic'
+       const accepted=automatic||Math.min(left,right)>p.margin
+       const event={tick:this.tick,a:a.id,b:b.id,key,from,to,left,right,accepted,automatic,margin:p.margin}
+       this.events.unshift(event)
+       this.events.length=Math.min(50,this.events.length)
        for(const partner of [a,b]){
-         partner.cells[0].energy-=2
-         partner.ready=this.tick+240
-         partner.exchanges++
+         partner.latest=event
+         partner.ready=this.tick+30*(accepted?p.delay:p.retry)
+         if(accepted){
+           partner.cells[0].energy-=p.fee
+           partner.lastTrade=this.tick
+           partner.exchanges++
+         }
        }
-       this.trades++
-       this.events.unshift({tick:this.tick,a:a.id,b:b.id,key,from,to})
-       this.events.length=Math.min(8,this.events.length)
+       if(accepted){
+         a.genes[key]=to
+         b.genes[key]=from
+         this.trades++
+       }else this.rejected++
        break
      }
    }
  }
  step(){
+ const p=this.p
  this.tick++
  this.credit+=this.rate
  while(this.credit>=30){this.grow();this.credit-=30}
  for(let i=this.life.length-1;i>=0;i--){
- let o=this.life[i],c=o.cells[0],best=(30+8*o.genes.sight)**2,target=-1,angle
+ let o=this.life[i],c=o.cells[0],best=Math.max(p.reach,(30+8*o.genes.sight)*p.vision/100)**2,target=-1,angle
  for(let j=0;j<this.food.length;j++){
  let f=this.food[j],dx=f.x-c.x,dy=f.y-c.y
  dx-=1000*Math.round(dx/1000);dy-=700*Math.round(dy/700)
@@ -67,14 +103,14 @@ class World {
  if(d<best){best=d;target=j;angle=Math.atan2(dy,dx)}
  }
  c.flash=Math.max(0,c.flash-.05)
- if(best<115){this.food.splice(target,1);c.energy+=16;this.meals++;c.flash=1}
- else if(target>=0)c.a+=Math.max(-.19,Math.min(.19,Math.atan2(Math.sin(angle-c.a),Math.cos(angle-c.a))))
- else c.a+=(this.rand()-.5)*.34
- const speed=.49+.15*o.genes.speed
+ if(best<p.reach**2){this.food.splice(target,1);c.energy+=p.meal;this.meals++;c.flash=1}
+ else if(target>=0)c.a+=Math.max(-p.turn/100,Math.min(p.turn/100,Math.atan2(Math.sin(angle-c.a),Math.cos(angle-c.a))))
+ else c.a+=(this.rand()-.5)*p.wander/100
+ const speed=(.49+.15*o.genes.speed)*p.pace/100
  c.x=(c.x+speed*Math.cos(c.a)+1000)%1000
  c.y=(c.y+speed*Math.sin(c.a)+700)%700
- c.energy=Math.min(120,c.energy-(.055+.003*o.genes.speed**2+.006*o.genes.sight))
- if(c.energy>=112&&this.life.length<250){c.energy/=2;this.add(c.x,c.y,c.energy,o.gen+1,o);this.life.at(-1).cells[0].a=c.a+Math.PI;this.births++}
+ c.energy=Math.min(Math.max(120,p.split),c.energy-(p.basal+p.moveCost*o.genes.speed**2+p.eyeCost*o.genes.sight)/1000)
+ if(c.energy>=p.split&&this.life.length<250){c.energy/=2;this.add(c.x,c.y,c.energy,o.gen+1,o);this.life.at(-1).cells[0].a=c.a+Math.PI;this.births++}
  if(c.energy<=0){this.life.splice(i,1);this.deaths++}
  }
  if(this.exchangeEnabled&&this.tick%3===0)this.trade()

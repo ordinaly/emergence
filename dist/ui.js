@@ -1,13 +1,19 @@
 const $=id=>document.getElementById(id),canvas=$('pond'),ctx=canvas.getContext('2d'),g=$('graph').getContext('2d')
 ctx.scale(1.8,1.8)
 let w,selected,historyData,paused=false,mode=0,acc=0,last=performance.now()
-const intro=$('detail').textContent
+let config={...World.defaults}
 function start(n){
- w=new World(47,n);w.exchangeEnabled=$('exchange').checked;selected=null;historyData=[[n,210]];acc=0;$('rate').value=5;$('rate').oninput();choose(n?0:2)
+ w=new World(config.seed,n,config)
+ w.exchangeEnabled=$('exchange').checked
+ selected=null;historyData=[[n,config.food]];acc=0
+ $('rate').value=config.rate;$('rate').oninput()
+ $('policy').value=config.policy
+ choose(n?0:2)
 }
-$('rate').oninput=()=>{$('rateText').textContent=(w.rate=+$('rate').value)+' / s'}
+$('rate').oninput=()=>{$('rateText').textContent=(config.rate=w.rate=w.p.rate=+$('rate').value)+' / s'}
 $('exchange').onchange=()=>{w.exchangeEnabled=$('exchange').checked}
-$('reset').onclick=()=>start(18)
+$('policy').onchange=()=>{config.policy=w.p.policy=$('policy').value}
+$('reset').onclick=()=>start(config.count)
 $('clear').onclick=()=>start(0)
 $('batch').onclick=()=>{for(let i=0;i<5;i++)w.add();choose(0)}
 $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'▶　Play':'Ⅱ　Pause';$('status').textContent=paused?'Ⅱ Paused':'● Live'}
@@ -34,8 +40,8 @@ function draw(){
  let c=o.cells[0],k=.8+c.energy/290
  ctx.save();ctx.translate(c.x,c.y)
  if(selected===o){ctx.strokeStyle='#fff';ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(0,0,24,0,7);ctx.stroke()}
- if(o.exchanges&&o.ready-w.tick>195){
-   const progress=(240-o.ready+w.tick)/45
+ if(w.tick-o.lastTrade<45){
+   const progress=(w.tick-o.lastTrade)/45
    ctx.strokeStyle='rgba(209,160,255,'+(1-progress)+')'
    ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,17+progress*20,0,7);ctx.stroke()
  }
@@ -48,20 +54,26 @@ function draw(){
  }
  for(let key of ['births','deaths'])$(key).textContent=w[key]
  $('pop').textContent=w.life.length;$('food').textContent=w.food.length
- $('clock').textContent='Seed 47 · '+Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
- $('trades').textContent=w.trades
- $('ledger').innerText=w.events.slice(0,2).map(e=>'#'+e.a+' ↔ #'+e.b+' · '+e.key+' '+e.from+' ↔ '+e.to).join('\n')||'Waiting for a trading pair…'
+ $('clock').textContent='Seed '+config.seed+' · '+Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
+ $('trades').textContent=w.trades+' ✓  '+w.rejected+' ×'
+ $('ledger').textContent=w.events.length?describe(w.events[0]):w.exchangeEnabled?'Waiting for a trading pair…':'Exchange off'
  $('subject').textContent=selected?'Organism #'+selected.id:'Cell behaviour'
- $('detail').textContent=selected?'Generation '+selected.gen+' · '+selected.exchanges+' trades\nSpeed '+selected.genes.speed+'/5 · Sight '+selected.genes.sight+'/5\n'+(w.life.includes(selected)?'Energy '+selected.cells[0].energy.toFixed(1)+' / 112. Each meal adds 16. At 112 this cell divides.':'Died of starvation.'):intro
+ const o=selected
+ $('detail').textContent=o?(w.life.includes(o)?
+   `Gen ${o.gen} · ${o.exchanges} trades · Energy ${o.cells[0].energy.toFixed(1)}
+Speed ${o.genes.speed} · Ideal ${w.ideal(o,'speed').toFixed(2)}
+Sight ${o.genes.sight} · Ideal ${w.ideal(o,'sight').toFixed(2)}
+${o.latest?describe(o.latest):'No offers yet'}`:'Died of starvation.'):
+   `Meals add ${config.meal} energy. Cells divide at ${config.split}. Inspect a cell to compare its traits with its current preferences. Purple rings mark swaps.`
  let data=historyData.concat([[w.life.length,w.food.length]]),max=Math.ceil(Math.max(1,...data.flat())/25)*25
  $('scale').textContent='0 – '+max
  g.clearRect(0,0,540,150);g.fillStyle='#263639';for(let i of [4,75,146])g.fillRect(0,i,540,2)
  for(let j of [1,0]){g.beginPath();g.lineWidth=4;g.strokeStyle=j?'#8cf1c0':'#ffc06c';data.forEach((p,i)=>g.lineTo(540-(data.length-1-i)*540/61,146-142*p[j]/max));g.stroke()}
 }
 function frame(now){
- if(!paused)acc+=Math.min(now-last,200)*.03*parseFloat($('speed').value)
+ if(!paused&&!$('settings').open&&!$('log').open)acc+=Math.min(now-last,200)*.03*parseFloat($('speed').value)
  last=now
  while(acc>=1){w.step();acc--;if(w.tick%30===0){historyData.push([w.life.length,w.food.length]);if(historyData.length>61)historyData.shift()}}
  draw();requestAnimationFrame(frame)
 }
-start(18);requestAnimationFrame(frame)
+
