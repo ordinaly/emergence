@@ -199,6 +199,7 @@ test('an overlapping swap cancels the first observation and shortens the next', 
 test('memory veto changes a mutual decision without charging the cell', () => {
   const w=offer()
   w.p.weight=12
+  w.p.contextWeight=0 // Isolate the original general-memory veto.
   w.life[0].memory.speed=-1
   w.trade()
   assert.equal(w.changed,1)
@@ -214,8 +215,79 @@ test('offspring start without personal experience', () => {
 })
 
 test('zero influence reproduces the previous seed 47 run while recording outcomes', () => {
-  const w=new World(47,18,{weight:0})
+  const w=new World(47,18,{weight:0,tradeMutation:0})
   advance(w,120)
   assert.deepEqual([w.trades,w.rejected,w.life.length,w.changed],[17,122,31,0])
   assert.ok(w.lessons>0)
+})
+
+test('context samples wraparound neighbours and food, excluding self',()=>{
+  const w=offer(),a=w.life[0]
+  w.grow(1,50)
+  w.grow(2,50)
+  w.add(2,50)
+  const c=w.context(a)
+  assert.deepEqual([c.food,c.others,c.bucket],[2,2,7])
+  a.cells[0].energy=20
+  assert.equal(w.context(a).bucket,6)
+})
+
+test('outcomes attach to the pre-swap context, not the later location',()=>{
+  const w=offer(),a=w.life[0],prior=w.context(a)
+  w.p.contextWeight=100
+  w.trade()
+  w.grow(1,50)
+  w.grow(2,50)
+  for(let i=0;i<90;i++){w.tick++;w.observe(a,0.1)}
+  assert.ok(w.recall(a,'speed',prior)>0)
+  assert.equal(w.recall(a,'speed',w.context(a)),0)
+  assert.equal(a.lesson.context.id,prior.id)
+})
+
+test('a local preference can reverse the general veto',()=>{
+  const w=offer(),a=w.life[0]
+  w.p.weight=12
+  a.memory.speed=-1
+  a.contexts[w.context(a).id]={speed:1,sight:0}
+  w.trade()
+  assert.equal(w.contextChanges,1)
+  assert.equal(w.trades,1)
+})
+
+test('matching combinations change the retained trait and isolate the other learner',()=>{
+  const w=offer(),[a,b]=w.life
+  Object.assign(w.p,{tradeMutation:100,triggerGap:1,mutation:0})
+  w.trade()
+  assert.equal(w.matches,1)
+  assert.equal(w.mutationCount,1)
+  assert.equal(a.genes.speed,5)
+  assert.equal(Math.abs(a.genes.sight-4),1)
+  assert.equal(a.trial,null)
+  assert.ok(b.trial)
+  w.add(50,50,60,2,a)
+  assert.deepEqual(w.life.at(-1).genes,a.genes)
+  assert.equal(w.life.at(-1).mutationCount,0)
+})
+
+test('mutation respects bounds, including level 1 and 5',()=>{
+  for(const level of [1,5]){
+    const w=offer(),a=w.life[0]
+    w.p.tradeMutation=100
+    a.genes={speed:level,sight:level}
+    w.mutateAfterSwap(a,{key:'speed',mutations:[]})
+    assert.equal(a.genes.sight,level===1?2:4)
+  }
+})
+
+test('declines, disabled mutations and mismatched gaps cannot change retained traits',()=>{
+  for(const mode of ['decline','off','mismatch']){
+    const w=offer()
+    w.p.triggerGap=mode==='mismatch'?0:1
+    w.p.tradeMutation=mode==='off'?0:100
+    if(mode==='decline')w.p.margin=15
+    w.trade()
+    assert.equal(w.matches,mode==='off'?1:0)
+    assert.equal(w.mutationCount,0)
+    assert.deepEqual(w.life.map(o=>o.genes.sight),[4,4])
+  }
 })

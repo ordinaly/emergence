@@ -23,7 +23,7 @@ dialog label{font:14px system-ui;color:#deeae6}dialog input[type=range]{margin:5
 #historyList div{padding:10px 0;border-bottom:1px solid #314143}
 @media(max-width:600px){header{flex-wrap:wrap;gap:9px}nav{flex-wrap:wrap}dialog article{padding:12px}dialog footer{padding:10px}}
 button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:12px}#market h2{font-size:15px}</style>
-<header><h1><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#8cf1c0" stroke-width="1.8"><circle cx="18" cy="18" r="15"/><ellipse cx="18" cy="18" rx="7" ry="15" transform="rotate(45 18 18)"/><circle cx="14" cy="22" r="3" fill="#8cf1c0"/><circle cx="23" cy="13" r="2"/></svg>Emergence <small>v0.4</small></h1>
+<header><h1><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#8cf1c0" stroke-width="1.8"><circle cx="18" cy="18" r="15"/><ellipse cx="18" cy="18" rx="7" ry="15" transform="rotate(45 18 18)"/><circle cx="14" cy="22" r="3" fill="#8cf1c0"/><circle cx="23" cy="13" r="2"/></svg>Emergence <small>v0.5</small></h1>
 <nav><button id="configure">☷ Parameters</button><button id="reset" title="Restart original world" aria-label="Restart original world">↺</button><select id="speed" aria-label="Simulation speed"><option>0.5×</option><option selected>1×</option><option>2×</option><option>5×</option></select><button id="pause">Ⅱ　Pause</button></nav></header>
 <main><section><div class="field"><canvas id="pond" width="1800" height="1260" aria-label="Living ecosystem"></canvas></div>
 <footer class="row"><div class="tools"><button class="active">◎ Inspect</button><button>＋ Food</button><button>＋ Organism</button></div><span class="mono" id="clock"></span></footer><p id="hint">Select an organism to follow its energy and traits.</p></section>
@@ -36,12 +36,12 @@ button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:1
 <label><input type="checkbox" id="exchange" checked>Allow trait swaps</label>
 <select id="policy" aria-label="Trade decisions"><option value="mutual">Mutual approval</option><option value="automatic">Automatic swaps</option></select>
 <div class="row" style="gap:6px"><button id="history">Decisions</button><button id="recall" style="color:var(--mint)">Memory</button></div>
-<p id="learningStats" style="margin-top:9px"></p></article>
+<button id="mutations" style="font-size:13px;color:#ffabc9">Trade mutations</button><p id="learningStats" style="margin-top:9px"></p></article>
 <article><h2>Environment</h2><div class="row"><label for="rate">Food growth</label><span class="green" id="rateText"></span></div><input id="rate" type="range" min="0" max="20" value="5">
 <button id="batch">＋ Add 5 organisms</button><button id="clear">Start with food only</button></article>
 <article><h2 id="subject">Cell behaviour</h2><p id="detail">Cells seek nearby food. Each meal adds 16 energy. At 112 they divide, sharing their energy equally. At zero they die.</p></article></aside></main>
 <dialog id="settings"><header><h2>Parameters</h2><button id="closeSettings" aria-label="Cancel changes">✕</button></header>
 <article><div id="tabs"></div><div id="controls"></div><p id="note"></p></article>
 <footer><button id="defaults">Defaults</button><button id="apply">Apply live</button><button class="active" id="restart">Apply &amp; restart</button></footer></dialog>
-<dialog id="log"><header><h2 id="logTitle">Trade decisions</h2><button id="closeLog">Close</button></header><article><p id="logHelp">Each score measures how much closer the new trait gets to the cell’s ideal, weighted by its value per level, minus the fee, plus the memory adjustment. Both scores must exceed the minimum in mutual mode. Only completed swaps cost energy.</p><div id="historyList"></div></article></dialog>
+<dialog id="log"><header><h2 id="logTitle">Trade decisions</h2><button id="closeLog">Close</button></header><article><p id="logHelp">Each score measures how much closer the new trait gets to the cell’s ideal, weighted by its value per level, minus the fee, plus the memory adjustment. Both scores must exceed the minimum in mutual mode. Only completed swaps cost energy. Context flags compare the outcome with general memory alone.</p><div id="historyList"></div></article></dialog>
 <script src="world.js"></script><script src="ui.js"></script><script src="settings.js"></script></html>

@@ -42,7 +42,8 @@ function draw(){
  if(selected===o){ctx.strokeStyle='#fff';ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(0,0,24,0,7);ctx.stroke()}
  if(w.tick-o.lastTrade<45){
    const progress=(w.tick-o.lastTrade)/45
-   ctx.strokeStyle='rgba(209,160,255,'+(1-progress)+')'
+   const mutated=o.lastMutation?.tick===o.lastTrade
+   ctx.strokeStyle=(mutated?'rgba(255,104,161,':'rgba(209,160,255,')+(1-progress)+')'
    ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,17+progress*20,0,7);ctx.stroke()
  }
  ctx.rotate(c.a);ctx.scale(k,k)
@@ -57,17 +58,21 @@ function draw(){
  $('clock').textContent='Seed '+config.seed+' · '+Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
  $('trades').textContent=w.trades+' ✓  '+w.rejected+' ×'
  $('ledger').textContent=w.events.length?describe(w.events[0]):w.exchangeEnabled?'Waiting for a trading pair…':'Exchange off'
- $('learningStats').textContent=w.lessons+' observations · '+w.changed+' decisions changed by memory'
+ $('learningStats').textContent=w.lessons+' observations · '+w.changed+' decisions changed by memory · '+w.contextChanges+' changed vs general memory'
+ $('mutations').textContent='Trade mutations · '+w.mutationCount+' / '+w.matches+' matches'
  $('subject').textContent=selected?'Organism #'+selected.id:'Cell behaviour'
  const o=selected
  $('detail').textContent=o?(w.life.includes(o)?
    `Gen ${o.gen} · ${o.exchanges} trades · Energy ${o.cells[0].energy.toFixed(1)}
 Speed ${o.genes.speed} · Ideal ${w.ideal(o,'speed').toFixed(2)}
 Sight ${o.genes.sight} · Ideal ${w.ideal(o,'sight').toFixed(2)}
-Memory · Speed ${signed(o.memory.speed)} · Sight ${signed(o.memory.sight)}
+${contextText(w.context(o))}
+General · Speed ${signed(o.memory.speed)} · Sight ${signed(o.memory.sight)}
+Blended · Speed ${signed(w.recall(o,'speed',w.context(o)))} · Sight ${signed(w.recall(o,'sight',w.context(o)))}
+${o.mutationCount} trade mutations
 ${o.trial?'Observing '+o.trial.key+' · '+((o.trial.end-w.tick)/30).toFixed(1)+'s left':o.lesson?lessonText(o.lesson):'No experience yet'}
 ${o.latest?describe(o.latest):'No offers yet'}`:'Died of starvation.'):
-   `Meals add ${config.meal} energy. Cells divide at ${config.split}. Inspect a cell to compare its traits with its current preferences. Purple rings mark swaps.`
+   `Meals add ${config.meal} energy. Cells divide at ${config.split}. Inspect a cell to compare its traits with its current preferences. Purple rings mark swaps. Pink rings mark mutations.`
  let data=historyData.concat([[w.life.length,w.food.length]]),max=Math.ceil(Math.max(1,...data.flat())/25)*25
  $('scale').textContent='0 – '+max
  g.clearRect(0,0,540,150);g.fillStyle='#263639';for(let i of [4,75,146])g.fillRect(0,i,540,2)

@@ -10,7 +10,7 @@ Open [dist/index.html](dist/index.html) in a browser. No build or dependencies a
 
 Choose **Start with food only**, then **Add 5 organisms**. Use **Inspect** to follow one cell. Lower food growth to zero, watch its energy, then restore growth. The chart shows food and population over the last minute of simulated time.
 
-## Model · v0.4
+## Model · v0.5
 
 - [world.js](dist/world.js) runs 30 fixed steps per simulated second. The default is seed 47, 210 food particles and 18 organisms. Restart repeats that initial state.
 - Each organism has one cell. Cells wander or steer toward nearby food, gaining 16 per meal. At 112 energy a cell divides, sharing its energy equally. At zero it dies.
@@ -27,7 +27,7 @@ See [LICENSE](LICENSE) for licensing terms.
 
 Speed and sight each range from 1 to 5. Faster cells move farther per tick, and higher sight extends food detection. Both increase energy use. Each offspring copies its parent's current traits, with a 10% chance per trait of attempting a one-level change in either direction, clamped to the range.
 
-With default settings, every three ticks eligible cells within 35 world units consider swapping one randomly chosen differing trait. Both must have at least 12 energy and be at least three seconds old. After mutual approval, each pays two energy and waits eight seconds before trading again. A swap conserves the two values and changes their owners. No offspring are created. A veto costs no energy and both cells wait three seconds before considering another offer.
+With default settings, every three ticks eligible cells within 35 world units consider swapping one randomly chosen differing trait. Both must have at least 12 energy and be at least three seconds old. After mutual approval, each pays two energy and waits eight seconds before trading again. The exchange itself conserves the two values. A subsequent mutation may change the retained trait. No offspring are created. A veto costs no energy and both cells wait three seconds before considering another offer.
 
 Purple rings mark trades. Inspect a cell to see its traits and trade count. Toggle **Allow trait swaps**, then restart to replay seed 47 with that setting. Compare births and deaths as well as the final population. A single seed cannot establish whether trading improves survival.
 
@@ -44,7 +44,7 @@ A cell receives a fixed, seeded preference bias between −1 and 1 at birth. Thi
 
 ## Experiments
 
-[Parameters](dist/settings.js) groups 31 numeric settings under Value, Memory, Exchange, Food, Movement, Energy and World. The simulation pauses while a dialog is open. Apply live preserves existing cells and pending cooldowns. World changes require Apply & restart. Restart uses the current settings. Reloading the page restores defaults.
+[Parameters](dist/settings.js) groups 35 numeric settings under Value, Memory, Context, Genetics, Exchange, Food, Movement, Energy and World. The simulation pauses while a dialog is open. Apply live preserves existing cells and pending cooldowns. World changes require Apply & restart. Restart uses the current settings. Reloading the page restores defaults.
 
 To isolate the effect of preferences, keep the seed fixed, restart with mutual approval, then repeat with personal preference strength, memory influence and hunger influence both set to zero. With identical ideals and nonnegative fees and thresholds, no reciprocal single-trait swap can improve both scores above the threshold. Automatic mode provides a separate comparison.
 
@@ -54,8 +54,18 @@ Open **Memory** to compare the last 50 completed observations. Inspect a cell to
 
 A swap starts a comparison of equal periods before and after the exchange (default three seconds each). Each period is limited by available history since birth or the last swap, with a one-second minimum. Another swap cancels unfinished observations. Cells that die before completion contribute no lesson.
 
-Return is food collected minus upkeep per second, excluding division, energy caps and the separately priced fee. Each trait retains a signed moving average of sign(trait change) × tanh((after − before) / 3). Positive values favour higher levels. A new observation gets weight 0.5 by default. The offer score adds memory influence × trait memory × sign(proposed change). The decision counter compares each mutual offer against that same offer without this term.
+Return is food collected minus upkeep per second, excluding division, energy caps and the separately priced fee. Each trait retains a signed moving average of sign(trait change) × tanh((after − before) / 3). Positive values favour higher levels. A new observation gets weight 0.5 by default. The offer score adds memory influence × blended trait memory × sign(proposed change). The decision counter compares each mutual offer against that same offer without this term.
 
 Under **Parameters → Memory**, set influence to zero to keep recording without affecting choices. A zero learning rate freezes existing estimates. The observation window affects future swaps. Food patches, competition and changing conditions can all affect return, so this association cannot establish causation.
 
 Run `node experiments/memory.js` for paired 120-second runs with seeds 1–30 and influence 0 versus 5. With the default influence, 19 offers changed outcome. Final populations increased in five pairs, decreased in five and matched in twenty.
+
+## Context and trade mutations
+
+**Parameters → Context** controls the observation radius (85 units by default) and the share of memory specific to the current situation (75%). Each cell records food and other cells within this wraparound radius before the swap. Two or more items of food, two or more neighbours and energy at or above half the division threshold each set one flag. The eight possible combinations have separate speed and sight estimates for each radius. An unseen combination contributes zero. General memory supplies the remaining share. Setting context weight to zero restores general recall. The context counter compares each mutual offer with the same offer using only general recall.
+
+**Parameters → Genetics** separates mutation at birth from mutation after a swap. After each accepted trade, each participant checks whether the absolute difference between speed and sight equals the trigger gap. The default gap of zero selects equal levels. Each match has a 35% chance of shifting the retained trait by one level. Both directions are equally likely except at the limits, where movement is inward. A separate seeded random stream keeps this draw independent of food generation. Set the chance to zero to disable it.
+
+Pink rings mark trade mutations. Open **Trade mutations** for the last 50 changes or **Decisions** for each offer's context. Mutated cells skip the current learning update because the effects of the two changes are entangled. Their new values can pass to offspring. Personal experience stays with the original cell. These are game rules for an artificial world.
+
+Run `node experiments/context.js` to compare both features independently over 30 matched seeds at 120 seconds per run. With both features active, 44 of 143 eligible cell combinations mutated. Context changed 10 immediate trade outcomes relative to general recall on those same offers. These counts do not demonstrate improved survival.

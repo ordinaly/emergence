@@ -1,5 +1,6 @@
 class World {
  static defaults = {
+   contextWeight:75,contextRadius:85,tradeMutation:35,triggerGap:0,
    horizon:3,learning:0.5,weight:5,
    seed:47,count:18,food:210,patches:13,cluster:58,rate:5,meal:16,reach:11,
    energy:62,split:112,mutation:10,basal:55,moveCost:3,eyeCost:6,
@@ -13,6 +14,11 @@ class World {
  this.preferenceSeed=seed^0x6315
  this.seed=seed; this.food=[]; this.life=[]; this.tick=this.births=this.deaths=this.id=this.meals=0; this.rate=this.p.rate;this.credit=0
  this.tradeSeed=seed
+ this.mutationSeed=seed^0xa7b95
+ this.mutations=[]
+ this.mutationCount=0
+ this.matches=0
+ this.contextChanges=0
  this.exchangeEnabled=true
  this.trades=0
  this.events=[]
@@ -40,7 +46,7 @@ class World {
  this.preferenceSeed=(Math.imul(this.preferenceSeed,1664525)+1013904223)>>>0
  const bias=this.preferenceSeed/2147483648-1
  this.life.push({id:++this.id,gen,genes,bias,
-   memory:{speed:0,sight:0},samples:0,balance:0,history:new Float64Array(301),
+   memory:{speed:0,sight:0},contexts:{},mutationCount:0,samples:0,balance:0,history:new Float64Array(301),
    since:this.tick,trial:null,ready:this.tick+30*this.p.maturity,exchanges:0,cells:[{x,y,a:this.rand()*6.283,energy,flash:0}]})
  }
  // Hunger shifts the preferred balance toward sight and away from costly speed.
@@ -50,11 +56,52 @@ class World {
    const tilt=p.variation*o.bias-p.urgency*hunger
    return Math.max(1,Math.min(5,3+(key==='speed'?tilt:-tilt)))
  }
- // A signed estimate for each trait. A beneficial decrease favours smaller values.
- adjustment(o,key,incoming){
-   return this.p.weight*o.memory[key]*Math.sign(incoming-o.genes[key]) || 0
+ // Sample the local world at offer time, before paying or changing traits.
+ context(o){
+   const c=o.cells[0],radius=this.p.contextRadius
+   const near=f=>{
+     const x=Math.abs(c.x-f.x),y=Math.abs(c.y-f.y)
+     return Math.min(x,1000-x)**2+Math.min(y,700-y)**2<=radius**2
+   }
+   let food=0,others=0
+   for(const f of this.food)if(near(f))food++
+   for(const other of this.life)if(other!==o&&near(other.cells[0]))others++
+   const energy=c.energy
+   const bucket=(food>=2?4:0)+(others>=2?2:0)+(energy>=this.p.split/2?1:0)
+   return {food,others,energy,radius,bucket,id:radius+'-'+bucket}
  }
- beginTrial(o,key,incoming){
+ recall(o,key,context){
+   const local=o.contexts[context.id]?.[key]??0
+   const mix=this.p.contextWeight/100
+   return (1-mix)*o.memory[key]+mix*local
+ }
+ adjustment(o,key,incoming,context=this.context(o)){
+   return this.p.weight*this.recall(o,key,context)*Math.sign(incoming-o.genes[key]) || 0
+ }
+ mutationRandom(){
+   this.mutationSeed=(Math.imul(this.mutationSeed,1664525)+1013904223)>>>0
+   return this.mutationSeed/4294967296
+ }
+ mutateAfterSwap(o,event){
+   const {speed,sight}=o.genes
+   if(Math.abs(speed-sight)!==this.p.triggerGap)return
+   this.matches++
+   if(this.mutationRandom()>=this.p.tradeMutation/100)return
+   const key=event.key==='speed'?'sight':'speed'
+   const from=o.genes[key]
+   const step=from===1?1:from===5?-1:this.mutationRandom()<.5?-1:1
+   const mutation={tick:this.tick,id:o.id,speed,sight,key,from,to:from+step}
+   o.genes[key]=mutation.to
+   o.mutationCount++
+   o.lastMutation=mutation
+   // Two traits changed. Do not attribute this outcome to just one.
+   o.trial=null
+   event.mutations.push(mutation)
+   this.mutationCount++
+   this.mutations.unshift(mutation)
+   this.mutations.length=Math.min(50,this.mutations.length)
+ }
+ beginTrial(o,key,incoming,context=this.context(o)){
    // Use equal windows with no intervening accepted swap. An early swap
    // cancels any unfinished observation without delaying the next offer.
    const ticks=Math.min(this.p.horizon*30,this.tick-o.since)
@@ -62,7 +109,7 @@ class World {
    o.trial=null
    if(ticks<30 || !this.p.learning)return
    const previous=o.history[(this.tick-ticks)%301]
-   o.trial={key,ticks,end:this.tick+ticks,start:o.balance,
+   o.trial={context,key,ticks,end:this.tick+ticks,start:o.balance,
      before:(o.balance-previous)*30/ticks,delta:incoming-o.genes[key]}
  }
  observe(o,net){
@@ -76,9 +123,12 @@ class World {
    const after=(o.balance-trial.start)*30/ticks
    const signal=Math.tanh((after-before)/3)*Math.sign(delta)
    o.memory[key]+=this.p.learning*(signal-o.memory[key])
+   const context=trial.context
+   const local=o.contexts[context.id]??={speed:0,sight:0}
+   local[key]+=this.p.learning*(signal-local[key])
    o.samples++
    this.lessons++
-   o.lesson={id:o.id,key,delta,before,after,seconds:ticks/30,value:o.memory[key],tick:this.tick}
+   o.lesson={context,local:local[key],id:o.id,key,delta,before,after,seconds:ticks/30,value:o.memory[key],tick:this.tick}
    this.recent.unshift(o.lesson)
    this.recent.length=Math.min(50,this.recent.length)
  }
@@ -104,21 +154,26 @@ class World {
        const key=options[Math.floor(this.tradeSeed/4294967296*options.length)]
        const from=a.genes[key],to=b.genes[key]
        const baseA=this.baseQuote(a,key,to),baseB=this.baseQuote(b,key,from)
-       const adjA=this.adjustment(a,key,to),adjB=this.adjustment(b,key,from)
+       const ctxA=this.context(a),ctxB=this.context(b)
+       const adjA=this.adjustment(a,key,to,ctxA),adjB=this.adjustment(b,key,from,ctxB)
+       const direction=Math.sign(to-from)*p.weight
+       const general=Math.min(baseA+direction*a.memory[key],baseB-direction*b.memory[key])>p.margin
        const left=baseA+adjA,right=baseB+adjB
        const automatic=p.policy==='automatic'
        const accepted=automatic||Math.min(left,right)>p.margin
        const baseline=Math.min(baseA,baseB)>p.margin
        const changed=!automatic&&baseline!==accepted
        if(changed)this.changed++
-       const event={adjA,adjB,changed,tick:this.tick,a:a.id,b:b.id,key,from,to,left,right,accepted,automatic,margin:p.margin}
+       const contextual=!automatic&&general!==accepted
+       if(contextual)this.contextChanges++
+       const event={ctxA,ctxB,contextual,mutations:[],adjA,adjB,changed,tick:this.tick,a:a.id,b:b.id,key,from,to,left,right,accepted,automatic,margin:p.margin}
        this.events.unshift(event)
        this.events.length=Math.min(50,this.events.length)
        for(const partner of [a,b]){
          partner.latest=event
          partner.ready=this.tick+30*(accepted?p.delay:p.retry)
          if(accepted){
-           this.beginTrial(partner,key,partner===a?to:from)
+           this.beginTrial(partner,key,partner===a?to:from,partner===a?ctxA:ctxB)
            partner.cells[0].energy-=p.fee
            partner.lastTrade=this.tick
            partner.exchanges++
@@ -127,6 +182,8 @@ class World {
        if(accepted){
          a.genes[key]=to
          b.genes[key]=from
+         this.mutateAfterSwap(a,event)
+         this.mutateAfterSwap(b,event)
          this.trades++
        }else this.rejected++
        break
