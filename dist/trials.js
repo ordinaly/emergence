@@ -25,6 +25,11 @@ function trialEngine(World){
     const p={...plan.config}
     let exchange=plan.exchange
     if(plan.mode==='climate')p.dynamic=arm===1
+    if(plan.mode==='learning'||plan.mode==='general'){
+      p.dynamic=true
+      p.contextWeight=arm===0&&plan.mode==='general'?0:75
+      if(plan.mode==='learning'&&arm===0){p.learning=0;p.weight=0}
+    }
     if(plan.mode==='memory')p.weight=arm?p.weight:0
     if(plan.mode==='exchange')exchange=arm===1
     const donor=plan.population
@@ -42,13 +47,19 @@ function trialEngine(World){
   }
   function run(plan,seed,arm,progress=()=>{}){
     const w=prepare(plan,seed,arm),series=[measure(w)]
+    let total=0,low=0
     const stride=Math.ceil(plan.duration/100)
     for(let sec=1;sec<=plan.duration;sec++){
-      for(let t=0;t<30;t++)w.step()
+      for(let t=0;t<30;t++){
+        w.step()
+        total+=w.life.length
+        if(w.life.length<5)low++
+      }
       if(sec%stride===0||sec===plan.duration)series.push(measure(w))
       if(sec%20===0)progress(sec)
     }
     const result={seed,arm,...series.at(-1),minimum:w.minimum,births:w.births,
+      meanPopulation:total/(30*plan.duration),secondsBelowFive:low/30,memoryFlips:w.changed,
       deaths:w.deaths,meals:w.meals,swaps:w.trades,extinct:Number(!w.life.length)}
     for(const key of keys)result[key]=w.life.length?w.life.reduce((s,o)=>s+o.genes[key],0)/w.life.length:null
     return {result,series,population:snapshot(w)}

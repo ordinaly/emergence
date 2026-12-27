@@ -3,11 +3,13 @@ const engine=trialEngine(World)
 const bankKey='emergence.v1.population'
 const designs={
  climate:['Stable','Dynamic','Same founders and starting food. Only the climate mode differs.'],
- memory:['No influence','Memory','Both record experience. Only B uses it to judge offers. Requires mutual approval and exchanges.'],
+ learning:['Fixed','Contextual','Dynamic worlds. A never learns. B uses 75% contextual recall and experience-adjusted risk. Both still respond to hunger.'],
+ general:['General','Contextual','Dynamic worlds. Both learn and adjust risk. A uses general recall only. B gives 75% weight to matching contexts.'],
+ memory:['No score','Memory','Both record experience and adjust risk. Only B adds the memory score to offers.'],
  exchange:['No swaps','Swaps','A blocks all trades. B uses the current trading policy.'],
  transplant:['Fresh','Transplant','Fresh and donor genes are tested at equal population size in the same environment.']
 }
-const measures={alive:'Final cells',minimum:'Lowest population',families:'Founder families',profiles:'Distinct genomes',births:'Births',deaths:'Deaths',swaps:'Swaps',extinct:'Extinction (%)'}
+const measures={meanPopulation:'Mean cells over time',secondsBelowFive:'Seconds below 5',memoryFlips:'Memory reversals',alive:'Final cells',minimum:'Lowest population',families:'Founder families',profiles:'Distinct genomes',births:'Births',deaths:'Deaths',swaps:'Swaps',extinct:'Extinction (%)'}
 let bank=null,volatile=false,study=null,backToStats=false
 const coreLimit=Math.min(8,Math.max(2,(navigator.hardwareConcurrency||4)-1))
 $('workerCount').value=Math.min(4,coreLimit)
@@ -47,7 +49,10 @@ function previewPlan(){
   const mode=$('design').value,source=$('sourcePop')
   source.options[0].disabled=mode==='transplant'
   if(mode==='transplant'&&source.value==='fresh')source.value=bank?'saved':'current'
-  $('targetLabel').hidden=mode==='climate'
+  const stress=['learning','general'].includes(mode)
+  $('stress').hidden=!stress
+  for(const input of $('stress').querySelectorAll('input'))input.disabled=!stress
+  $('targetLabel').hidden=mode==='climate'||stress
   $('protocolNote').textContent=designs[mode][2]
   const count=source.value==='fresh'?config.count:source.value==='current'?w.life.length:bank?.cells.length
   $('labPlan').textContent=(2*Number($('replicates').value))+' runs · '+(count||0)+' founders each. Uses current Parameters. Main world pauses while this view is open.'
@@ -77,9 +82,12 @@ function buildPlan(){
   const mode=$('design').value
   const population=$('sourcePop').value==='fresh'?null:engine.validate($('sourcePop').value==='current'?engine.snapshot(w):bank)
   const settings={...config,dynamic:$('destination').value==='dynamic'}
-  if(mode==='memory'&&(!w.exchangeEnabled||!settings.weight||!settings.learning||settings.policy!=='mutual'))
+  if(['learning','general'].includes(mode)){
+    Object.assign(settings,{dynamic:true,rate:+$('supplyRate').value,volatility:+$('fluctuation').value})
+  }
+  if(['memory','learning','general'].includes(mode)&&(!w.exchangeEnabled||!settings.weight||!settings.learning||settings.policy!=='mutual'))
     throw Error('Enable swaps, mutual approval, learning and memory influence before testing memory.')
-  return {version:'0.10',mode,config:settings,exchange:w.exchangeEnabled,population,
+  return {version:'0.11',mode,config:settings,exchange:w.exchangeEnabled,population,
     start:+$('firstSeed').value,pairs:+$('replicates').value,duration:+$('duration').value,
     workers:Math.min(2*+$('replicates').value,+$('workerCount').value)}
 }
@@ -155,7 +163,7 @@ function startBatch(plan){
   $('runList').innerHTML='<table><thead><tr><th>Seed</th><th>Arm</th><th>Final</th><th>Low</th><th>Families</th><th>Genomes</th><th>Bank</th></tr></thead><tbody id="runBody"></tbody></table>'
   progress()
   results()
-  const detail=designs[plan.mode].slice(0,2).join(' vs ')+' · '+plan.duration+' s · seeds '+plan.start+'–'+(plan.start+plan.pairs-1)
+  const detail=designs[plan.mode].slice(0,2).join(' vs ')+' · '+plan.duration+' s · '+plan.config.rate+' food/s · '+(plan.config.dynamic||plan.mode==='climate'?plan.config.volatility+'% volatility':'stable')+' · seeds '+plan.start+'–'+(plan.start+plan.pairs-1)
   message(detail+' · You can return to the world while workers run.')
   const fail=err=>{
     if(job===study&&job.running)finish('Interrupted',err.message||'Worker failed. Serve the project over HTTP and try again.')

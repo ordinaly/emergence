@@ -10,7 +10,7 @@ Open [dist/index.html](dist/index.html) in a browser. No build or dependencies a
 
 Choose **Start with food only**, then **Add 5 organisms**. Use **Inspect** to follow one cell. Lower food growth to zero, watch its energy, then restore growth. The chart shows food and population over the last minute of simulated time.
 
-## Model · v0.10
+## Model · v0.11
 
 - [world.js](dist/world.js) runs 30 fixed steps per simulated second. The default is seed 47, 210 food particles and 18 organisms. Restart repeats that initial state.
 - Each organism has one cell. Cells wander or steer toward nearby food, gaining a base 16 per meal before regional modifiers. At 112 energy a cell divides, sharing its energy equally. At zero it dies.
@@ -131,7 +131,9 @@ Choose 1–500 consecutive seed pairs, 5–3,600 simulated seconds per run, and 
 | Experiment | A | B |
 | --- | --- | --- |
 | Stable vs dynamic | Stable environment | Dynamic environment |
-| Memory off vs on | Zero decision influence | Configured influence with learning and mutual approval |
+| Memory score off vs on | Zero direct memory score, experience still adjusts risk | Configured memory score |
+| Fixed vs contextual learning | No learning updates | Learning with 75% contextual weight |
+| General vs contextual learning | General recall | 75% contextual recall |
 | Exchange off vs on | No swaps | Configured trading policy |
 | Fresh vs transplanted | Random founders | Donor levels with equal founder count |
 
@@ -142,3 +144,7 @@ Use fresh founders, copy the currently living cells or load a saved donor. The c
 **Results** shows means over complete pairs. The difference is B minus A. Paired SE is the sample standard deviation of differences divided by the square root of the number of pairs. Extinction differences use percentage points. Stop terminates active workers. Finished runs remain individually available, including unpaired results. Download before launching another batch or reloading. CSV contains one row per finished world with final trait means. Study JSON includes the parameter plan, donor, trajectories and final populations by pair and arm. The bank imports population JSON only.
 
 Run `node experiments/transplant.js` to reproduce a held-out experiment. Thirty dynamic populations (seeds 1–30) ran for 160 seconds. Each surviving population seeded a stable trial of 160 seconds alongside equal-sized fresh controls (seeds 1001–1030). All donors survived. Transplants averaged 26.07 final cells versus 25.23 fresh, with paired difference +0.83 and SE 1.21. There were 16 higher, 13 lower and one tied result. This does not establish a consistent advantage.
+
+## Learning under adversity
+
+[Study, chart and raw data](experiments/adversity/README.md). In the Laboratory choose **Fixed vs contextual learning** or **General vs contextual learning** to set food and volatility independently for a paired dynamic comparison. Other settings come from the current world. Both protocols require mutual approval and enabled exchanges. Mean cells over time includes every tick, including zeros after extinction. Memory reversals count changes in mutual acceptance when the direct memory term is removed from the same offer. Learned risk adjustments are held constant in that count.

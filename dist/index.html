@@ -24,7 +24,7 @@ dialog label{font:14px system-ui;color:#deeae6}dialog input[type=range]{margin:5
 @media(max-width:600px){header{flex-wrap:wrap;gap:9px}nav{flex-wrap:wrap}dialog article{padding:12px}dialog footer{padding:10px}}
 button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:12px}#market h2{font-size:15px}#weather{white-space:pre-line;color:#b9ded2}#climateSettings{margin-bottom:12px}#environment{color:var(--mint)}
 </style><link rel="stylesheet" href="analytics.css"><link rel="stylesheet" href="lab.css">
-<header><h1><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#8cf1c0" stroke-width="1.8"><circle cx="18" cy="18" r="15"/><ellipse cx="18" cy="18" rx="7" ry="15" transform="rotate(45 18 18)"/><circle cx="14" cy="22" r="3" fill="#8cf1c0"/><circle cx="23" cy="13" r="2"/></svg>Emergence <small>v0.10</small></h1>
+<header><h1><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#8cf1c0" stroke-width="1.8"><circle cx="18" cy="18" r="15"/><ellipse cx="18" cy="18" rx="7" ry="15" transform="rotate(45 18 18)"/><circle cx="14" cy="22" r="3" fill="#8cf1c0"/><circle cx="23" cy="13" r="2"/></svg>Emergence <small>v0.11</small></h1>
 <nav><button id="openLab">Laboratory</button><button id="viewStats">Analytics</button><button id="configure">☷ Parameters</button><button id="reset" title="Restart original world" aria-label="Restart original world">↺</button><select id="speed" aria-label="Simulation speed"><option>0.5×</option><option selected>1×</option><option>2×</option><option>5×</option></select><button id="pause">Ⅱ　Pause</button></nav></header>
 <main><section><div class="field"><canvas id="pond" width="1800" height="1260" aria-label="Living ecosystem"></canvas></div>
 <footer class="row"><div class="tools"><button class="active">◎ Inspect</button><button>＋ Food</button><button>＋ Organism</button></div><span class="mono" id="clock"></span></footer><p id="hint">Select a cell to see its five traits and current behaviour.</p></section>
@@ -83,13 +83,19 @@ button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:1
  <fieldset id="labFields">
  <label>Experiment<select id="design">
  <option value="climate">Stable vs dynamic</option>
- <option value="memory">Memory off vs on</option>
+ <option value="learning">Fixed vs contextual learning</option>
+ <option value="general">General vs contextual learning</option>
+ <option value="memory">Memory score off vs on</option>
  <option value="exchange">Exchange off vs on</option>
  <option value="transplant">Fresh vs transplanted</option>
  </select></label>
  <p id="protocolNote"></p>
  <label>Starting population<select id="sourcePop"><option value="fresh">Fresh founders</option><option value="current">Copy current population</option><option value="saved">Saved population</option></select></label>
  <label id="targetLabel">Test environment<select id="destination"><option value="dynamic">Dynamic</option><option value="stable">Stable</option></select></label>
+ <div class="labInputs" id="stress" hidden>
+ <label>Base food / s<input id="supplyRate" type="number" min="0" max="20" step="0.5" value="2.5" required></label>
+ <label>Volatility (%)<input id="fluctuation" type="number" min="0" max="100" value="100" required></label>
+ </div>
  <div class="labInputs">
  <label>First seed<input id="firstSeed" type="number" min="1" max="999999" required value="47"></label>
  <label>Seed pairs<input id="replicates" type="number" min="1" max="500" required value="10"></label>

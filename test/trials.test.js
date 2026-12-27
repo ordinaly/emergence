@@ -65,3 +65,16 @@ test('parallel and serial results are identical across execution orders',async()
   })))
   for(const i of [1,3,2,0])assert.deepEqual(parallel[i],engine.run(base,...jobs[i]))
 })
+
+test('adversity protocols reproduce the standalone study for identical settings',()=>{
+  const {run}=require('../experiments/adversity/run.js')
+  for(const [mode,arm,policy] of [['learning',0,'fixed'],['general',0,'general'],['learning',1,'contextual']]){
+    const plan={...base,mode,duration:160,config:{...base.config,rate:2.5,volatility:100}}
+    const result=engine.run(plan,438416,arm).result
+    const row=run(438416,2.5,100,policy)
+    for(const k of ['minimum','meanPopulation','memoryFlips','meals','secondsBelowFive','extinct']){
+      assert.equal(result[k],row[k])
+    }
+    assert.equal(result.alive,row.final)
+  }
+})
