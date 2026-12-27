@@ -45,3 +45,60 @@ test('without food a cell eventually starves', () => {
   assert.equal(w.deaths, 1)
   assert.equal(w.life.length, 0)
 })
+
+function encounter() {
+  const w = new World(47, 0)
+  w.food = []
+  w.rate = 0
+  w.add(999, 50)
+  w.add(1, 50)
+  const [a, b] = w.life
+  a.genes = {speed: 2, sight: 4}
+  b.genes = {speed: 5, sight: 4}
+  w.tick = 90
+  return w
+}
+
+test('trade across the seam swaps a trait without a birth and charges both cells', () => {
+  const w = encounter()
+  w.step()
+  w.step()
+  w.step()
+  assert.equal(w.trades, 1)
+  assert.equal(w.births, 0)
+  assert.deepEqual(w.life.map(o => o.genes.speed), [5, 2])
+  assert.ok(w.life.every(o => o.cells[0].energy < 60 && o.cells[0].energy > 59))
+  w.trade()
+  assert.equal(w.trades, 1)
+})
+
+test('identical, depleted or distant partners do not exchange', () => {
+  for (const change of [b => b.genes.speed = 2, b => b.cells[0].energy = 11, b => b.cells[0].x = 300]) {
+    const w = encounter()
+    change(w.life[1])
+    w.trade()
+    assert.equal(w.trades, 0)
+  }
+})
+
+test('exchange can be switched off independently of division', () => {
+  const w = new World()
+  w.exchangeEnabled = false
+  advance(w, 30)
+  assert.equal(w.trades, 0)
+  assert.ok(w.births > 0)
+})
+
+test('offspring inherit the post-trade genome by value with bounded mutation', () => {
+  const w = encounter()
+  w.trade()
+  const a = w.life[0]
+  a.cells[0].energy = 114
+  w.step()
+  const child = w.life[2]
+  assert.notEqual(child.genes, a.genes)
+  for (const key of ['speed', 'sight']) {
+    assert.ok(Math.abs(child.genes[key] - a.genes[key]) <= 1)
+    assert.ok(child.genes[key] >= 1 && child.genes[key] <= 5)
+  }
+})

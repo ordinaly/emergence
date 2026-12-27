@@ -3,15 +3,16 @@ ctx.scale(1.8,1.8)
 let w,selected,historyData,paused=false,mode=0,acc=0,last=performance.now()
 const intro=$('detail').textContent
 function start(n){
- w=new World(47,n);selected=null;historyData=[[n,210]];acc=0;$('rate').value=5;$('rate').oninput();choose(n?0:2)
+ w=new World(47,n);w.exchangeEnabled=$('exchange').checked;selected=null;historyData=[[n,210]];acc=0;$('rate').value=5;$('rate').oninput();choose(n?0:2)
 }
 $('rate').oninput=()=>{$('rateText').textContent=(w.rate=+$('rate').value)+' / s'}
+$('exchange').onchange=()=>{w.exchangeEnabled=$('exchange').checked}
 $('reset').onclick=()=>start(18)
 $('clear').onclick=()=>start(0)
 $('batch').onclick=()=>{for(let i=0;i<5;i++)w.add();choose(0)}
 $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'▶　Play':'Ⅱ　Pause';$('status').textContent=paused?'Ⅱ Paused':'● Live'}
 const buttons=[...document.querySelectorAll('.tools button')]
-function choose(i){mode=i;buttons.forEach((b,k)=>b.classList.toggle('active',k===i));$('hint').textContent=['Select an organism to follow its energy and lineage.','Tap the water to scatter food. Maximum 550 pieces.','Tap the water to place a cell. Maximum 250 organisms.'][i]}
+function choose(i){mode=i;buttons.forEach((b,k)=>b.classList.toggle('active',k===i));$('hint').textContent=['Select an organism to follow its energy and traits.','Tap the water to scatter food. Maximum 550 pieces.','Tap the water to place a cell. Maximum 250 organisms.'][i]}
 buttons.forEach((b,i)=>b.onclick=()=>choose(i))
 canvas.onpointerdown=e=>{
  let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*1000/r.width,y=(e.clientY-r.top)*700/r.height
@@ -33,6 +34,11 @@ function draw(){
  let c=o.cells[0],k=.8+c.energy/290
  ctx.save();ctx.translate(c.x,c.y)
  if(selected===o){ctx.strokeStyle='#fff';ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(0,0,24,0,7);ctx.stroke()}
+ if(o.exchanges&&o.ready-w.tick>195){
+   const progress=(240-o.ready+w.tick)/45
+   ctx.strokeStyle='rgba(209,160,255,'+(1-progress)+')'
+   ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,17+progress*20,0,7);ctx.stroke()
+ }
  ctx.rotate(c.a);ctx.scale(k,k)
  glow(0,0,27+c.flash*17,'#ffaf3855')
  let s=Math.sin(t*10+o.id)*6
@@ -43,8 +49,10 @@ function draw(){
  for(let key of ['births','deaths'])$(key).textContent=w[key]
  $('pop').textContent=w.life.length;$('food').textContent=w.food.length
  $('clock').textContent='Seed 47 · '+Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
+ $('trades').textContent=w.trades
+ $('ledger').innerText=w.events.slice(0,2).map(e=>'#'+e.a+' ↔ #'+e.b+' · '+e.key+' '+e.from+' ↔ '+e.to).join('\n')||'Waiting for a trading pair…'
  $('subject').textContent=selected?'Organism #'+selected.id:'Cell behaviour'
- $('detail').textContent=selected?'Generation '+selected.gen+' · '+(w.life.includes(selected)?'Energy '+selected.cells[0].energy.toFixed(1)+' / 112. Each meal adds 16. At 112 this cell divides.':'Died of starvation.'):intro
+ $('detail').textContent=selected?'Generation '+selected.gen+' · '+selected.exchanges+' trades\nSpeed '+selected.genes.speed+'/5 · Sight '+selected.genes.sight+'/5\n'+(w.life.includes(selected)?'Energy '+selected.cells[0].energy.toFixed(1)+' / 112. Each meal adds 16. At 112 this cell divides.':'Died of starvation.'):intro
  let data=historyData.concat([[w.life.length,w.food.length]]),max=Math.ceil(Math.max(1,...data.flat())/25)*25
  $('scale').textContent='0 – '+max
  g.clearRect(0,0,540,150);g.fillStyle='#263639';for(let i of [4,75,146])g.fillRect(0,i,540,2)
