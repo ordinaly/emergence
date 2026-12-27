@@ -121,7 +121,7 @@ class World {
  this.life.push({id:++this.id,gen,genes,bias,action:"Newborn",
    memory:{speed:0,sight:0},contexts:{},mutationCount:0,samples:0,balance:0,history:new Float64Array(301),
    since:this.tick,trial:null,ready:this.tick+30*this.p.maturity,exchanges:0,cells:[{x,y,a:this.rand()*6.283,energy,flash:0}]})
- this.metrics?.born(this.life.at(-1))
+ this.metrics?.born(this.life.at(-1),parent,this.tick,this.season)
  }
  // Hunger shifts the preferred balance toward sight and away from costly speed.
  ideal(o,key){
@@ -305,6 +305,7 @@ class World {
  const p=this.p
  this.tick++
  this.climate()
+ this.metrics?.archive.boundary(this)
  this.credit+=this.growthRate
  while(this.credit>=30){this.grow();this.credit-=30}
  for(let i=this.life.length-1;i>=0;i--){
@@ -330,7 +331,7 @@ class World {
  const divides=c.energy>=p.split&&this.life.length<250
  this.metrics?.exposure(o,best<p.reach**2,divides,c.energy<=0)
  if(divides){c.energy/=2;this.add(c.x,c.y,c.energy,o.gen+1,o);this.life.at(-1).cells[0].a=c.a+Math.PI;this.births++}
- if(c.energy<=0){this.life.splice(i,1);this.deaths++}
+ if(c.energy<=0){this.metrics?.archive.death(o,this.tick);this.life.splice(i,1);this.deaths++}
  }
  if(this.exchangeEnabled&&this.tick%3===0)this.trade()
  if(this.life.length<this.minimum){this.minimum=this.life.length;this.minimumTick=this.tick}

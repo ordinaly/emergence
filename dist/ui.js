@@ -91,10 +91,11 @@ function draw(){
  $('ledger').textContent=w.events.length?describe(w.events[0]):w.exchangeEnabled?'Waiting for a trading pair…':'Exchange off'
  $('learningStats').textContent=w.lessons+' observations · '+w.changed+' decisions changed by memory · '+w.contextChanges+' changed vs general memory · '+w.riskChanges+' changed by risk tolerance'
  $('mutations').textContent='Trade mutations · '+w.mutationCount+' / '+w.matches+' matches'
+ $('trace').hidden=!selected
  $('subject').textContent=selected?'Organism #'+selected.id:'Cell behaviour'
  const o=selected
  $('detail').textContent=o?(w.life.includes(o)?
-   `Gen ${o.gen} · ${o.exchanges} trades · Energy ${o.cells[0].energy.toFixed(1)}
+   `Family #${w.metrics.archive.records.get(o.id).root} · Gen ${o.gen} · ${o.exchanges} trades · Energy ${o.cells[0].energy.toFixed(1)}
 ${o.action}
 Curiosity ${o.genes.curiosity}/5 · Sociability ${o.genes.sociability}/5
 Risk tolerance ${o.genes.riskTolerance}/5

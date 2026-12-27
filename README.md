@@ -10,7 +10,7 @@ Open [dist/index.html](dist/index.html) in a browser. No build or dependencies a
 
 Choose **Start with food only**, then **Add 5 organisms**. Use **Inspect** to follow one cell. Lower food growth to zero, watch its energy, then restore growth. The chart shows food and population over the last minute of simulated time.
 
-## Model · v0.8
+## Model · v0.9
 
 - [world.js](dist/world.js) runs 30 fixed steps per simulated second. The default is seed 47, 210 food particles and 18 organisms. Restart repeats that initial state.
 - Each organism has one cell. Cells wander or steer toward nearby food, gaining a base 16 per meal before regional modifiers. At 112 energy a cell divides, sharing its energy equally. At zero it dies.
@@ -109,3 +109,15 @@ The browser starts in Dynamic mode. Choose **Climate settings → Environment �
 - Under **Analytics**, orange bands mark droughts. Food supply compares the current target with successful natural growth in the previous second. Regional distribution switches between food and living cells. The population low includes the starting population and every completed tick, even between chart samples.
 
 Run `node experiments/climate.js` for 30 paired seeds over 160 simulated seconds. The mean minimum population was 4.7 in dynamic worlds and 17.47 under stable conditions. Mean final populations were 24.2 and 24.87 respectively. All 60 worlds retained living cells. These comparisons measure the combined settings. Change one parameter at a time to investigate individual mechanisms.
+
+## Lineages and evolutionary analysis
+
+Open **Analytics → Lineages**, or inspect a cell and choose **Trace family**. Select a founder (including extinct families), then follow the clickable path or direct offspring. Each initial or manually introduced cell starts a family. The parent retains its ID when dividing and the child gets a new ID. A family ends when its last living member dies.
+
+- Compare the parent's five traits at division with the child's birth levels to identify birth mutations. Compare the same child's initial and latest levels to see net changes during life. Swaps transfer traits without reassigning families. Intermediate changes can cancel each other.
+- Effective families equals one divided by the sum of squared living family shares. It reaches the living family count when shares are equal. The empty population is shown as zero. Distinct birth combinations among living cells can rebound through mutation even as founder lines disappear.
+- The regional table groups living cells by present location. Switch between their original and current trait means. Neither location nor founder membership controls for differences in food supply.
+- The event panel retains up to 100 recent winters and droughts. It samples the whole world immediately before the first tick of the event and the first tick outside it. The survival denominators exclude later arrivals. Population and diversity totals include them. The follow-up checks diversity one quarter of the configured year after the event ends. Live edits can change timing and overlapping events can affect results.
+- **Export ancestry CSV** writes one row per cell, including extinct lines, with ticks at 30 per second. Empty death fields indicate living cells. The in-memory archive grows with births until a restart or reload. The regular time-series CSV includes family and genetic diversity counts.
+
+Run `node experiments/lineage.js` for 30 paired seeds, with no manual additions. The script reads completed one-second samples, so its counts can differ by a tick from event boundaries. At 160 seconds dynamic worlds averaged 24.2 cells and 3.3 living families, compared with 24.87 cells and 5.27 families in stable worlds. These are descriptive comparisons of the combined environmental settings, not evidence of individual trait advantages.

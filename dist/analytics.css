@@ -28,3 +28,19 @@
 .endnote{padding:9px}
 @media(max-width:850px){.charts{grid-template-columns:1fr}#numbers{grid-template-columns:repeat(2,1fr)}#analytics{padding:15px}#numbers div,.charts section{padding:13px}header{flex-wrap:wrap;gap:10px}nav{flex-wrap:wrap}}
 @media(max-width:500px){#analytics table{font-size:11px;border-spacing:2px}#analytics small{letter-spacing:.7px}#analytics .row{gap:6px}.rateRow{grid-template-columns:15px 1fr 45px 83px;gap:5px}}
+.switches,.familyTools,#path,#children{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+#analytics .wide{grid-column:1/-1}
+#analytics .familyTools{justify-content:flex-start;gap:16px}
+#familyInfo{color:var(--mint)}
+#familyBars,#eventRows,#path,#children{max-height:295px;overflow:auto}
+#familyBars button{display:grid;grid-template-columns:55px 1fr 70px;gap:12px;width:100%;margin-top:6px;background:transparent;border-color:transparent;font:13px monospace}
+#familyBars button:hover,#familyBars button[aria-pressed=true]{border-color:#79c5a7}
+#familyBars span{height:12px;background:#87ddb7;border-radius:3px}
+#geneDiff{overflow:auto}
+#geneDiff td,#regionalTraits td{background:#17282b}
+#geneDiff .diff{color:var(--gold);background:#392f24}
+#eventRows details{padding:14px 0;border-bottom:1px solid #32494b}
+#eventRows summary{cursor:pointer;line-height:1.8}
+#eventRows summary b{color:var(--mint)}
+#path button,#children button{height:30px;font:12px monospace}
+#trace{margin-bottom:12px;color:var(--mint)}

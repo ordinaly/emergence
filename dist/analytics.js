@@ -44,6 +44,7 @@ function renderAnalytics(){
   lastSample=m.rows.at(-1)
   const rows=m.rows.slice(-Number($('rangeSec').value)-1),r=lastSample
   $('stamp').textContent=(paused?'Paused':'Live')+' · Seed '+config.seed+' · '+r.seconds+' s'
+  if(!$('lineages').hidden)return renderFamilies(m.archive,rows,r)
   $('numbers').innerHTML=['Living cells','Births','Deaths','Swaps'].map((v,i)=>
     '<div><small>'+v+'</small><b style="color:'+palette[i]+'">'+[r.alive,r.births,r.deaths,r.trades][i]+'</b></div>').join('')
   const [keys,labels]=[
@@ -96,11 +97,12 @@ $('viewStats').onclick=()=>{
 }
 for(const select of document.querySelectorAll('#analytics select'))select.onchange=renderAnalytics
 $('pause').addEventListener('click',()=>{if(!$('analytics').hidden)renderAnalytics()})
-$('exportData').onclick=()=>{
-  const blob=new Blob([w.metrics.csv()],{type:'text/csv'})
+$('exportData').onclick=()=>downloadTable('samples',w.metrics.csv())
+function downloadTable(name,data){
+  const blob=new Blob([data],{type:'text/csv'})
   const link=document.createElement('a')
   link.href=URL.createObjectURL(blob)
-  link.download='emergence-seed-'+config.seed+'-'+w.tick+'.csv'
+  link.download='emergence-'+name+'-seed-'+config.seed+'-'+w.tick+'.csv'
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),1000)
 }

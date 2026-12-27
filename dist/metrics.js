@@ -38,13 +38,16 @@ function proximity(life,radius=35){
 }
 class Metrics{
   constructor(w){
+    const Archive=typeof module==='undefined'?Lineage:require('./lineage.js')
+    this.archive=new Archive()
     this.births=new Map()
     this.rows=[]
     this.outcomes=Object.fromEntries(traits.map(k=>[k,levels().map(()=>({ticks:0,meals:0,divisions:0,deaths:0,swaps:0}))]))
-    for(const o of w.life)this.born(o)
+    for(const o of w.life)this.born(o,null,w.tick,w.season)
     this.record(w)
   }
-  born(o){
+  born(o,parent,tick,season){
+    this.archive.born(o,parent,tick,season)
     if(!this.births.has(o.gen))this.births.set(o.gen,bins())
     countGenes(this.births.get(o.gen),o)
   }
@@ -64,7 +67,7 @@ class Metrics{
     const {genes,profiles}=census(w)
     const westCells=w.life.filter(o=>o.cells[0].x<500).length
     const westFood=w.food.filter(f=>f.x<500).length
-    const row={minimum:w.minimum,minimumSeconds:w.minimumTick/30,season:w.season,volatile:Number(w.volatile),target:w.growthRate,grown:w.lastGrowth,
+    const row={...this.archive.summary(w),minimum:w.minimum,minimumSeconds:w.minimumTick/30,season:w.season,volatile:Number(w.volatile),target:w.growthRate,grown:w.lastGrowth,
       drought:Number(!!w.drought),droughts:w.droughts,lostFood:w.lostFood,
       westCells,eastCells:w.life.length-westCells,westFood,eastFood:w.food.length-westFood,
       seconds:w.tick/30,alive:w.life.length,food:w.food.length,profiles,
