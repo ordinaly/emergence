@@ -57,12 +57,15 @@ function draw(){
  $('clock').textContent='Seed '+config.seed+' · '+Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
  $('trades').textContent=w.trades+' ✓  '+w.rejected+' ×'
  $('ledger').textContent=w.events.length?describe(w.events[0]):w.exchangeEnabled?'Waiting for a trading pair…':'Exchange off'
+ $('learningStats').textContent=w.lessons+' observations · '+w.changed+' decisions changed by memory'
  $('subject').textContent=selected?'Organism #'+selected.id:'Cell behaviour'
  const o=selected
  $('detail').textContent=o?(w.life.includes(o)?
    `Gen ${o.gen} · ${o.exchanges} trades · Energy ${o.cells[0].energy.toFixed(1)}
 Speed ${o.genes.speed} · Ideal ${w.ideal(o,'speed').toFixed(2)}
 Sight ${o.genes.sight} · Ideal ${w.ideal(o,'sight').toFixed(2)}
+Memory · Speed ${signed(o.memory.speed)} · Sight ${signed(o.memory.sight)}
+${o.trial?'Observing '+o.trial.key+' · '+((o.trial.end-w.tick)/30).toFixed(1)+'s left':o.lesson?lessonText(o.lesson):'No experience yet'}
 ${o.latest?describe(o.latest):'No offers yet'}`:'Died of starvation.'):
    `Meals add ${config.meal} energy. Cells divide at ${config.split}. Inspect a cell to compare its traits with its current preferences. Purple rings mark swaps.`
  let data=historyData.concat([[w.life.length,w.food.length]]),max=Math.ceil(Math.max(1,...data.flat())/25)*25

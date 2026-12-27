@@ -159,3 +159,63 @@ test('custom world can start with no food and no movement', () => {
   assert.ok(Math.abs(x-c.x)<1e-9)
   assert.ok(c.energy<45)
 })
+
+test('a profitable speed increase favours future increases and discourages reversal', () => {
+  const w = offer()
+  const o = w.life[0]
+  w.trade()
+  for (let i=1;i<=90;i++) {
+    w.tick++
+    w.observe(o,0.1)
+  }
+  assert.equal(o.samples,1)
+  assert.ok(Math.abs(o.lesson.after-3)<1e-8)
+  assert.ok(w.adjustment(o,'speed',2)<0)
+  assert.equal(w.adjustment(o,'sight',1),0)
+  w.p.weight=0
+  assert.equal(Math.abs(w.adjustment(o,'speed',2)),0)
+})
+
+test('a poor outcome after losing speed favours recovering speed', () => {
+  const w = offer()
+  const o = w.life[1]
+  w.trade()
+  for(let i=0;i<90;i++){w.tick++;w.observe(o,-0.1)}
+  assert.ok(w.adjustment(o,'speed',5)>0)
+})
+
+test('an overlapping swap cancels the first observation and shortens the next', () => {
+  const w=offer(),o=w.life[0]
+  w.trade()
+  for(let i=0;i<45;i++){w.tick++;w.observe(o,0.1)}
+  w.beginTrial(o,'sight',3)
+  for(let i=0;i<45;i++){w.tick++;w.observe(o,0.1)}
+  assert.equal(o.samples,1)
+  assert.equal(o.lesson.seconds,1.5)
+  assert.equal(o.memory.speed,0)
+  assert.ok(Math.abs(o.memory.sight)<1e-10)
+})
+
+test('memory veto changes a mutual decision without charging the cell', () => {
+  const w=offer()
+  w.p.weight=12
+  w.life[0].memory.speed=-1
+  w.trade()
+  assert.equal(w.changed,1)
+  assert.equal(w.trades,0)
+  assert.equal(w.life[0].cells[0].energy,62)
+})
+
+test('offspring start without personal experience', () => {
+  const w=offer(),o=w.life[0]
+  o.memory.speed=1
+  w.add(0,0,50,2,o)
+  assert.equal(w.life.at(-1).memory.speed,0)
+})
+
+test('zero influence reproduces the previous seed 47 run while recording outcomes', () => {
+  const w=new World(47,18,{weight:0})
+  advance(w,120)
+  assert.deepEqual([w.trades,w.rejected,w.life.length,w.changed],[17,122,31,0])
+  assert.ok(w.lessons>0)
+})

@@ -5,6 +5,10 @@ const groups = {
     ['importance','Value per level closer to ideal',0,12,.1],
     ['margin','Minimum net gain',0,15,.1],
     ['fee','Swap fee per cell (energy)',0,10,.5]],
+  Memory: ['Cells compare food energy minus upkeep per second before and after a swap. Higher learning rates favour recent results. Set influence to zero to observe learning without affecting decisions.',
+    ['horizon','Observation window per side (s)',1,10],
+    ['learning','Learning rate',0,1,.05],
+    ['weight','Memory influence',0,15,.5]],
   Exchange: ['Cells meet by proximity. Each needs enough energy to cover the fee and must meet the reserve before trading.',
     ['radius','Meeting radius',5,180],['reserve','Minimum energy',0,120],
     ['maturity','Wait after birth (s)',0,30],['delay','Wait after swap (s)',.1,60,.1],
@@ -24,10 +28,16 @@ const groups = {
 }
 const dialog=$('settings')
 let draft,active='Value'
+const signed=n=>(n>0?'+':'')+n.toFixed(2)
+function lessonText(l){
+  return `#${l.id} · ${l.key} ${l.delta>0?'↑':'↓'} · ${l.seconds.toFixed(1)}s per side
+${signed(l.before)} → ${signed(l.after)} energy/s
+Memory ${signed(l.value)}`
+}
 function describe(e){
   const score=n=>(n>0?'+':'')+n.toFixed(2)
   return `${e.accepted?'Swapped':'Declined'} · ${e.key} ${e.from} ↔ ${e.to}
-#${e.a} ${score(e.left)}  /  #${e.b} ${score(e.right)}
+#${e.a} ${score(e.left)}  /  #${e.b} ${score(e.right)}${e.adjA||e.adjB?'\nMemory '+signed(e.adjA)+' / '+signed(e.adjB):''}${e.changed?'\nMemory changed the decision':''}
 ${e.automatic?'Automatic': 'Min > '+e.margin+' · '+(e.left>e.margin?'yes':'no')+' / '+(e.right>e.margin?'yes':'no')}`
 }
 function checkChanges(){
@@ -78,7 +88,10 @@ $('apply').onclick=()=>{
   $('policy').value=config.policy
   dialog.close()
 }
+const tradeHelp=$('logHelp').textContent
 $('history').onclick=()=>{
+  $('logTitle').textContent='Trade decisions'
+  $('logHelp').textContent=tradeHelp
   $('historyList').replaceChildren()
   for(const e of w.events){
     const row=document.createElement('div')
@@ -91,3 +104,16 @@ $('history').onclick=()=>{
 $('closeLog').onclick=()=>$('log').close()
 start(config.count)
 requestAnimationFrame(frame)
+
+$('recall').onclick=()=>{
+  $('logTitle').textContent='Experience history'
+  $('logHelp').textContent='Each row compares food energy minus upkeep before and after a swap. Positive memory favours higher levels and negative memory favours lower ones. Food availability can also change the result. Changed decisions compare the same offer with and without memory.'
+  $('historyList').replaceChildren()
+  for(const l of w.recent){
+    const row=document.createElement('div')
+    row.textContent=(l.tick/30).toFixed(1)+'s · '+lessonText(l)
+    $('historyList').append(row)
+  }
+  if(!w.recent.length)$('historyList').textContent='No completed observations yet. A cell needs at least one second of history on each side of a swap.'
+  $('log').showModal()
+}

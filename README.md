@@ -10,7 +10,7 @@ Open [dist/index.html](dist/index.html) in a browser. No build or dependencies a
 
 Choose **Start with food only**, then **Add 5 organisms**. Use **Inspect** to follow one cell. Lower food growth to zero, watch its energy, then restore growth. The chart shows food and population over the last minute of simulated time.
 
-## Model · v0.3
+## Model · v0.4
 
 - [world.js](dist/world.js) runs 30 fixed steps per simulated second. The default is seed 47, 210 food particles and 18 organisms. Restart repeats that initial state.
 - Each organism has one cell. Cells wander or steer toward nearby food, gaining 16 per meal. At 112 energy a cell divides, sharing its energy equally. At zero it dies.
@@ -33,17 +33,29 @@ Purple rings mark trades. Inspect a cell to see its traits and trade count. Togg
 
 ## Subjective value
 
-A cell receives a fixed, seeded preference bias between −1 and 1 at birth. This bias is independent of its inherited speed and sight. The following is a design hypothesis for the simulation. Cells do not learn their preferences or predict actual survival outcomes.
+A cell receives a fixed, seeded preference bias between −1 and 1 at birth. This bias is independent of its inherited speed and sight. The following is a design hypothesis for the simulation. Personal experience adjusts the resulting score.
 
 - Hunger = 1 − 2 × min(1, energy / division threshold).
 - Tilt = preference strength × bias − hunger influence × hunger.
 - Ideal speed = 3 + tilt and ideal sight = 3 − tilt, each clamped to 1–5.
-- Score = value per level × (old distance to ideal − proposed distance to ideal) − fee. Distance is absolute difference for the proposed trait.
+- Base score = value per level × (old distance to ideal − proposed distance to ideal) − fee. Distance is absolute difference for the proposed trait.
 
-**Mutual approval** requires both scores to exceed the minimum net gain. **Automatic swaps** ignores the scores. **Allow trait swaps** switches off the entire exchange mechanism when unchecked. View decisions shows up to 50 recent offers. The first cell owns the first listed value before the offer. Scores are rounded for display.
+**Mutual approval** requires both scores to exceed the minimum net gain. **Automatic swaps** ignores the scores. **Allow trait swaps** switches off the entire exchange mechanism when unchecked. Decisions shows up to 50 recent offers. The first cell owns the first listed value before the offer. Scores are rounded for display.
 
 ## Experiments
 
-[Parameters](dist/settings.js) groups 28 numeric settings under Value, Exchange, Food, Movement, Energy and World. The simulation pauses while a dialog is open. Apply live preserves existing cells and pending cooldowns. World changes require Apply & restart. Restart uses the current settings. Reloading the page restores defaults.
+[Parameters](dist/settings.js) groups 31 numeric settings under Value, Memory, Exchange, Food, Movement, Energy and World. The simulation pauses while a dialog is open. Apply live preserves existing cells and pending cooldowns. World changes require Apply & restart. Restart uses the current settings. Reloading the page restores defaults.
 
-To isolate the effect of preferences, keep the seed fixed, restart with mutual approval, then repeat with personal preference strength and hunger influence both set to zero. With identical ideals and nonnegative fees and thresholds, no reciprocal single-trait swap can improve both scores above the threshold. Automatic mode provides a separate comparison.
+To isolate the effect of preferences, keep the seed fixed, restart with mutual approval, then repeat with personal preference strength, memory influence and hunger influence both set to zero. With identical ideals and nonnegative fees and thresholds, no reciprocal single-trait swap can improve both scores above the threshold. Automatic mode provides a separate comparison.
+
+## Experiential value
+
+Open **Memory** to compare the last 50 completed observations. Inspect a cell to see its learned preferences. Each cell starts with zero memory, even when its parent has learned.
+
+A swap starts a comparison of equal periods before and after the exchange (default three seconds each). Each period is limited by available history since birth or the last swap, with a one-second minimum. Another swap cancels unfinished observations. Cells that die before completion contribute no lesson.
+
+Return is food collected minus upkeep per second, excluding division, energy caps and the separately priced fee. Each trait retains a signed moving average of sign(trait change) × tanh((after − before) / 3). Positive values favour higher levels. A new observation gets weight 0.5 by default. The offer score adds memory influence × trait memory × sign(proposed change). The decision counter compares each mutual offer against that same offer without this term.
+
+Under **Parameters → Memory**, set influence to zero to keep recording without affecting choices. A zero learning rate freezes existing estimates. The observation window affects future swaps. Food patches, competition and changing conditions can all affect return, so this association cannot establish causation.
+
+Run `node experiments/memory.js` for paired 120-second runs with seeds 1–30 and influence 0 versus 5. With the default influence, 19 offers changed outcome. Final populations increased in five pairs, decreased in five and matched in twenty.

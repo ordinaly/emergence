@@ -1,5 +1,6 @@
 class World {
  static defaults = {
+   horizon:3,learning:0.5,weight:5,
    seed:47,count:18,food:210,patches:13,cluster:58,rate:5,meal:16,reach:11,
    energy:62,split:112,mutation:10,basal:55,moveCost:3,eyeCost:6,
    pace:100,vision:100,turn:19,wander:34,
@@ -15,6 +16,9 @@ class World {
  this.exchangeEnabled=true
  this.trades=0
  this.events=[]
+ this.lessons=0
+ this.changed=0
+ this.recent=[]
  this.patches=Array.from({length:this.p.patches},()=>[this.rand()*1000,this.rand()*700])
  for(let i=0;i<this.p.food;i++)this.grow()
  for(let i=0;i<count;i++)this.add()
@@ -35,7 +39,9 @@ class World {
  const genes={speed:gene(parent?.genes.speed),sight:gene(parent?.genes.sight)}
  this.preferenceSeed=(Math.imul(this.preferenceSeed,1664525)+1013904223)>>>0
  const bias=this.preferenceSeed/2147483648-1
- this.life.push({id:++this.id,gen,genes,bias,ready:this.tick+30*this.p.maturity,exchanges:0,cells:[{x,y,a:this.rand()*6.283,energy,flash:0}]})
+ this.life.push({id:++this.id,gen,genes,bias,
+   memory:{speed:0,sight:0},samples:0,balance:0,history:new Float64Array(301),
+   since:this.tick,trial:null,ready:this.tick+30*this.p.maturity,exchanges:0,cells:[{x,y,a:this.rand()*6.283,energy,flash:0}]})
  }
  // Hunger shifts the preferred balance toward sight and away from costly speed.
  ideal(o,key){
@@ -44,7 +50,39 @@ class World {
    const tilt=p.variation*o.bias-p.urgency*hunger
    return Math.max(1,Math.min(5,3+(key==='speed'?tilt:-tilt)))
  }
- quote(o,key,incoming){
+ // A signed estimate for each trait. A beneficial decrease favours smaller values.
+ adjustment(o,key,incoming){
+   return this.p.weight*o.memory[key]*Math.sign(incoming-o.genes[key]) || 0
+ }
+ beginTrial(o,key,incoming){
+   // Use equal windows with no intervening accepted swap. An early swap
+   // cancels any unfinished observation without delaying the next offer.
+   const ticks=Math.min(this.p.horizon*30,this.tick-o.since)
+   o.since=this.tick
+   o.trial=null
+   if(ticks<30 || !this.p.learning)return
+   const previous=o.history[(this.tick-ticks)%301]
+   o.trial={key,ticks,end:this.tick+ticks,start:o.balance,
+     before:(o.balance-previous)*30/ticks,delta:incoming-o.genes[key]}
+ }
+ observe(o,net){
+   o.balance+=net
+   o.history[this.tick%301]=o.balance
+   const trial=o.trial
+   if(!trial || this.tick<trial.end)return
+   o.trial=null
+   if(!this.p.learning || o.cells[0].energy<=0)return
+   const {key,ticks,before,delta}=trial
+   const after=(o.balance-trial.start)*30/ticks
+   const signal=Math.tanh((after-before)/3)*Math.sign(delta)
+   o.memory[key]+=this.p.learning*(signal-o.memory[key])
+   o.samples++
+   this.lessons++
+   o.lesson={id:o.id,key,delta,before,after,seconds:ticks/30,value:o.memory[key],tick:this.tick}
+   this.recent.unshift(o.lesson)
+   this.recent.length=Math.min(50,this.recent.length)
+ }
+ baseQuote(o,key,incoming){
    const ideal=this.ideal(o,key)
    const improvement=Math.abs(o.genes[key]-ideal)-Math.abs(incoming-ideal)
    return this.p.importance*improvement-this.p.fee
@@ -65,16 +103,22 @@ class World {
        this.tradeSeed=(Math.imul(this.tradeSeed,1664525)+1013904223)>>>0
        const key=options[Math.floor(this.tradeSeed/4294967296*options.length)]
        const from=a.genes[key],to=b.genes[key]
-       const left=this.quote(a,key,to),right=this.quote(b,key,from)
+       const baseA=this.baseQuote(a,key,to),baseB=this.baseQuote(b,key,from)
+       const adjA=this.adjustment(a,key,to),adjB=this.adjustment(b,key,from)
+       const left=baseA+adjA,right=baseB+adjB
        const automatic=p.policy==='automatic'
        const accepted=automatic||Math.min(left,right)>p.margin
-       const event={tick:this.tick,a:a.id,b:b.id,key,from,to,left,right,accepted,automatic,margin:p.margin}
+       const baseline=Math.min(baseA,baseB)>p.margin
+       const changed=!automatic&&baseline!==accepted
+       if(changed)this.changed++
+       const event={adjA,adjB,changed,tick:this.tick,a:a.id,b:b.id,key,from,to,left,right,accepted,automatic,margin:p.margin}
        this.events.unshift(event)
        this.events.length=Math.min(50,this.events.length)
        for(const partner of [a,b]){
          partner.latest=event
          partner.ready=this.tick+30*(accepted?p.delay:p.retry)
          if(accepted){
+           this.beginTrial(partner,key,partner===a?to:from)
            partner.cells[0].energy-=p.fee
            partner.lastTrade=this.tick
            partner.exchanges++
@@ -109,7 +153,10 @@ class World {
  const speed=(.49+.15*o.genes.speed)*p.pace/100
  c.x=(c.x+speed*Math.cos(c.a)+1000)%1000
  c.y=(c.y+speed*Math.sin(c.a)+700)%700
- c.energy=Math.min(Math.max(120,p.split),c.energy-(p.basal+p.moveCost*o.genes.speed**2+p.eyeCost*o.genes.sight)/1000)
+ const cost=(p.basal+p.moveCost*o.genes.speed**2+p.eyeCost*o.genes.sight)/1000
+ c.energy=Math.min(Math.max(120,p.split),c.energy-cost)
+ // Gross foraging return, excluding transfers to offspring and the separately priced fee.
+ this.observe(o,(best<p.reach**2?p.meal:0)-cost)
  if(c.energy>=p.split&&this.life.length<250){c.energy/=2;this.add(c.x,c.y,c.energy,o.gen+1,o);this.life.at(-1).cells[0].a=c.a+Math.PI;this.births++}
  if(c.energy<=0){this.life.splice(i,1);this.deaths++}
  }
