@@ -1,6 +1,7 @@
 class World {
  static behaviour = ['curiosity','sociability','riskTolerance']
  static defaults = {
+   sites:0,retention:18,wait:3,
    dynamic:false,year:80,seasonality:65,drift:6,contrast:35,
    regime:30,volatility:35,droughtEvery:45,droughtLength:12,droughtRadius:175,
    curiosityEffect:75,socialEffect:60,riskEffect:2,
@@ -15,6 +16,9 @@ class World {
  constructor(seed=47,count=18,settings={}){
  this.p={...World.defaults,...settings,seed,count}
  this.behaviourSeed=seed^0x3cf729
+ this.returns=0
+ this.emptyReturns=0
+ this.returnTicks=0
  this.riskChanges=0
  this.rejected=0
  this.preferenceSeed=seed^0x6315
@@ -118,7 +122,7 @@ class World {
  }
  this.preferenceSeed=(Math.imul(this.preferenceSeed,1664525)+1013904223)>>>0
  const bias=this.preferenceSeed/2147483648-1
- this.life.push({id:++this.id,gen,genes,bias,action:"Newborn",
+ this.life.push({id:++this.id,gen,genes,bias,places:[],destination:null,returns:0,action:"Newborn",
    memory:{speed:0,sight:0},contexts:{},mutationCount:0,samples:0,balance:0,history:new Float64Array(301),
    since:this.tick,trial:null,ready:this.tick+30*this.p.maturity,exchanges:0,cells:[{x,y,a:this.rand()*6.283,energy,flash:0}]})
  this.metrics?.born(this.life.at(-1),parent,this.tick,this.season)
@@ -301,6 +305,51 @@ class World {
      }
    }
  }
+ // A place is a fixed coordinate of a past meal. No access to patch centres.
+ offset(c,site){
+   let dx=site.x-c.x,dy=site.y-c.y
+   dx-=1000*Math.round(dx/1000)
+   dy-=700*Math.round(dy/700)
+   return {dx,dy,d2:dx*dx+dy*dy}
+ }
+ prune(o){
+   const sites=o.places
+   while(sites.length&&(sites.length>this.p.sites||
+         this.tick-sites.at(-1).tick>=30*this.p.retention))sites.pop()
+   if(o.destination&&!sites.includes(o.destination))o.destination=null
+ }
+ remember(o,f){
+   if(!this.p.sites)return
+   // Consolidate nearby meals. Never keep a reference to a moving resource.
+   o.places=o.places.filter(s=>this.offset(f,s).d2>30**2)
+   o.places.unshift({x:f.x,y:f.y,tick:this.tick})
+   this.prune(o)
+ }
+ revisit(o){
+   const c=o.cells[0],p=this.p
+   if(!p.sites||!o.places.length||!p.pace||!p.turn)return false
+   const range=Math.max(p.reach,(30+8*o.genes.sight)*p.vision/100)
+   if(!o.destination){
+     const site=o.places.find(s=>this.tick-s.tick>=30*p.wait&&this.offset(c,s).d2>range**2)
+     if(!site)return false
+     o.destination=site
+     o.returns++
+     this.returns++
+   }
+   const {dx,dy,d2}=this.offset(c,o.destination)
+   // Called only when no meal is visible. Discard a checked, empty location.
+   if(d2<=range**2){
+     o.places.splice(o.places.indexOf(o.destination),1)
+     o.destination=null
+     this.emptyReturns++
+     return false
+   }
+   const angle=Math.atan2(dy,dx)-c.a
+   c.a+=Math.max(-p.turn/100,Math.min(p.turn/100,Math.atan2(Math.sin(angle),Math.cos(angle))))
+   o.action='Returning to a meal site'
+   this.returnTicks++
+   return true
+ }
  step(){
  const p=this.p
  this.tick++
@@ -318,9 +367,11 @@ class World {
  }
  c.flash=Math.max(0,c.flash-.05)
  const meal=best<p.reach**2?this.mealValue(this.food[target].x):0
- if(meal){o.action="Feeding";this.food.splice(target,1);c.energy+=meal;this.meals++;c.flash=1}
+ if(o.places.length)this.prune(o)
+ if(target>=0)o.destination=null
+ if(meal){this.remember(o,this.food[target]);o.action="Feeding";this.food.splice(target,1);c.energy+=meal;this.meals++;c.flash=1}
  else if(target>=0){o.action="Seeking food";c.a+=Math.max(-p.turn/100,Math.min(p.turn/100,Math.atan2(Math.sin(angle-c.a),Math.cos(angle-c.a))))
- }else this.roam(o)
+ }else if(!this.revisit(o))this.roam(o)
  const speed=(.49+.15*o.genes.speed)*p.pace/100
  c.x=(c.x+speed*Math.cos(c.a)+1000)%1000
  c.y=(c.y+speed*Math.sin(c.a)+700)%700

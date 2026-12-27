@@ -71,7 +71,7 @@ class Metrics{
       drought:Number(!!w.drought),droughts:w.droughts,lostFood:w.lostFood,
       westCells,eastCells:w.life.length-westCells,westFood,eastFood:w.food.length-westFood,
       seconds:w.tick/30,alive:w.life.length,food:w.food.length,profiles,
-      births:w.births,deaths:w.deaths,meals:w.meals,trades:w.trades,declined:w.rejected,
+      returns:w.returns,emptyReturns:w.emptyReturns,returnSeconds:w.returnTicks/30,births:w.births,deaths:w.deaths,meals:w.meals,trades:w.trades,declined:w.rejected,
       mutations:w.mutationCount,memoryChanges:w.changed,contextChanges:w.contextChanges,
       riskChanges:w.riskChanges,...proximity(w.life)}
     for(const key of traits)genes[key].forEach((count,i)=>row[key+(i+1)]=count)

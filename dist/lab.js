@@ -2,14 +2,15 @@
 const engine=trialEngine(World)
 const bankKey='emergence.v1.population'
 const designs={
+ spatial:['Reactive','Spatial','Dynamic worlds with identical trade settings. B remembers meal locations. Capacity comes from Parameters → Spatial (3 sites if disabled).'],
  climate:['Stable','Dynamic','Same founders and starting food. Only the climate mode differs.'],
- learning:['Fixed','Contextual','Dynamic worlds. A never learns. B uses 75% contextual recall and experience-adjusted risk. Both still respond to hunger.'],
+ learning:['Fixed','Contextual','Dynamic worlds. A skips trade learning. B uses 75% contextual recall and experience-adjusted risk. Both still respond to hunger.'],
  general:['General','Contextual','Dynamic worlds. Both learn and adjust risk. A uses general recall only. B gives 75% weight to matching contexts.'],
  memory:['No score','Memory','Both record experience and adjust risk. Only B adds the memory score to offers.'],
  exchange:['No swaps','Swaps','A blocks all trades. B uses the current trading policy.'],
  transplant:['Fresh','Transplant','Fresh and donor genes are tested at equal population size in the same environment.']
 }
-const measures={meanPopulation:'Mean cells over time',secondsBelowFive:'Seconds below 5',memoryFlips:'Memory reversals',alive:'Final cells',minimum:'Lowest population',families:'Founder families',profiles:'Distinct genomes',births:'Births',deaths:'Deaths',swaps:'Swaps',extinct:'Extinction (%)'}
+const measures={meals:'Meals',returns:'Return attempts',emptyReturns:'Empty checks',meanPopulation:'Mean cells over time',secondsBelowFive:'Seconds below 5',memoryFlips:'Memory reversals',alive:'Final cells',minimum:'Lowest population',families:'Founder families',profiles:'Distinct genomes',births:'Births',deaths:'Deaths',swaps:'Swaps',extinct:'Extinction (%)'}
 let bank=null,volatile=false,study=null,backToStats=false
 const coreLimit=Math.min(8,Math.max(2,(navigator.hardwareConcurrency||4)-1))
 $('workerCount').value=Math.min(4,coreLimit)
@@ -49,7 +50,7 @@ function previewPlan(){
   const mode=$('design').value,source=$('sourcePop')
   source.options[0].disabled=mode==='transplant'
   if(mode==='transplant'&&source.value==='fresh')source.value=bank?'saved':'current'
-  const stress=['learning','general'].includes(mode)
+  const stress=['learning','general','spatial'].includes(mode)
   $('stress').hidden=!stress
   for(const input of $('stress').querySelectorAll('input'))input.disabled=!stress
   $('targetLabel').hidden=mode==='climate'||stress
@@ -82,12 +83,12 @@ function buildPlan(){
   const mode=$('design').value
   const population=$('sourcePop').value==='fresh'?null:engine.validate($('sourcePop').value==='current'?engine.snapshot(w):bank)
   const settings={...config,dynamic:$('destination').value==='dynamic'}
-  if(['learning','general'].includes(mode)){
+  if(['learning','general','spatial'].includes(mode)){
     Object.assign(settings,{dynamic:true,rate:+$('supplyRate').value,volatility:+$('fluctuation').value})
   }
   if(['memory','learning','general'].includes(mode)&&(!w.exchangeEnabled||!settings.weight||!settings.learning||settings.policy!=='mutual'))
     throw Error('Enable swaps, mutual approval, learning and memory influence before testing memory.')
-  return {version:'0.11',mode,config:settings,exchange:w.exchangeEnabled,population,
+  return {version:'0.12',mode,config:settings,exchange:w.exchangeEnabled,population,
     start:+$('firstSeed').value,pairs:+$('replicates').value,duration:+$('duration').value,
     workers:Math.min(2*+$('replicates').value,+$('workerCount').value)}
 }

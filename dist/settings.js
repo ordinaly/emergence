@@ -1,4 +1,8 @@
 const groups = {
+  Spatial: ['Cells remember their own meals. Visible food wins. Otherwise they return to recent locations outside their sight, checking each until it is empty or forgotten. Zero sites disables spatial memory. A wait as long as retention prevents returns.',
+    ['sites','Remembered sites',0,8],
+    ['retention','Forget after (s)',1,90],
+    ['wait','Minimum age to revisit (s)',0,30]],
   Climate: ['Dynamic mode only. Seasons shift food growth around the base rate. Patch centres drift. Regional contrast redirects a share of eastern growth west and makes eastern meals richer. Switching modes requires a restart.',
     ['year','Year length (s)',20,300],
     ['seasonality','Seasonal amplitude (%)',0,100],
@@ -109,11 +113,12 @@ $('configure').onclick=()=>{draft={...config};renderControls();dialog.showModal(
 $('climateSettings').onclick=()=>{active='Climate';$('configure').onclick()}
 $('environment').onchange=()=>{draft.dynamic=$('environment').value==='dynamic';checkChanges()}
 $('closeSettings').onclick=()=>dialog.close()
-$('defaults').onclick=()=>{draft={...World.defaults,dynamic:true};renderControls()}
+$('defaults').onclick=()=>{draft={...World.defaults,dynamic:true,sites:3};renderControls()}
 $('restart').onclick=()=>{config=draft;start(config.count);dialog.close()}
 $('apply').onclick=()=>{
   config=draft
   Object.assign(w.p,config)
+  for(const o of w.life)w.prune(o)
   $('rate').value=config.rate
   $('rate').oninput()
   $('policy').value=config.policy

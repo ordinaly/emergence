@@ -10,7 +10,7 @@ Open [dist/index.html](dist/index.html) in a browser. No build or dependencies a
 
 Choose **Start with food only**, then **Add 5 organisms**. Use **Inspect** to follow one cell. Lower food growth to zero, watch its energy, then restore growth. The chart shows food and population over the last minute of simulated time.
 
-## Model · v0.11
+## Model · v0.12
 
 - [world.js](dist/world.js) runs 30 fixed steps per simulated second. The default is seed 47, 210 food particles and 18 organisms. Restart repeats that initial state.
 - Each organism has one cell. Cells wander or steer toward nearby food, gaining a base 16 per meal before regional modifiers. At 112 energy a cell divides, sharing its energy equally. At zero it dies.
@@ -44,7 +44,7 @@ A cell receives a fixed, seeded preference bias between −1 and 1 at birth. Thi
 
 ## Experiments
 
-[Parameters](dist/settings.js) groups 47 numeric settings under Climate, Events, Value, Memory, Behaviour, Context, Genetics, Exchange, Food, Movement, Energy and World. The simulation pauses while a dialog is open. Apply live preserves existing cells and pending cooldowns. World changes require Apply & restart. Restart uses the current settings. Reloading the page restores defaults.
+[Parameters](dist/settings.js) groups 50 numeric settings under Spatial, Climate, Events, Value, Memory, Behaviour, Context, Genetics, Exchange, Food, Movement, Energy and World. The simulation pauses while a dialog is open. Apply live preserves existing cells and pending cooldowns. World changes require Apply & restart. Restart uses the current settings. Reloading the page restores defaults.
 
 To isolate the effect of preferences, keep the seed fixed, restart with mutual approval, then repeat with personal preference strength, memory influence, risk adjustment and hunger influence both set to zero. With identical ideals and nonnegative fees and thresholds, no reciprocal single-trait swap can improve both scores above the threshold. Automatic mode provides a separate comparison.
 
@@ -101,7 +101,7 @@ Run `node experiments/analytics.js` to pool outcomes across 30 default worlds (s
 
 ## Dynamic environments
 
-The browser starts in Dynamic mode. Choose **Climate settings → Environment → Stable · v0.7 → Apply & restart** for a baseline with the same starting seed. The Node constructor keeps stable mode by default for prior experiments. Use `new World(47,18,{dynamic:true})` for the browser defaults.
+The browser starts in Dynamic mode. Choose **Climate settings → Environment → Stable · v0.7 → Apply & restart** for a baseline with the same starting seed. The Node constructor keeps stable mode by default for prior experiments. Use `new World(47,18,{dynamic:true,sites:3})` for the browser defaults.
 
 - A year lasts 80 simulated seconds. The growth target follows a sine wave around the base rate with 65% amplitude. Calm and volatile periods alternate every 30 seconds. Volatile periods add a seeded fluctuation of up to 35% every five seconds.
 - Patch centres drift at six units per second. Existing food stays put. New eastern food attempts have a 35% chance of moving west. Western meals yield 10.4 energy and eastern meals yield 21.6 by default. This combined treatment changes the overall energy supply.
@@ -148,3 +148,9 @@ Run `node experiments/transplant.js` to reproduce a held-out experiment. Thirty 
 ## Learning under adversity
 
 [Study, chart and raw data](experiments/adversity/README.md). In the Laboratory choose **Fixed vs contextual learning** or **General vs contextual learning** to set food and volatility independently for a paired dynamic comparison. Other settings come from the current world. Both protocols require mutual approval and enabled exchanges. Mean cells over time includes every tick, including zeros after extinction. Memory reversals count changes in mutual acceptance when the direct memory term is removed from the same offer. Learned risk adjustments are held constant in that count.
+
+## Spatial memory
+
+Select a cell to see remembered meals as blue circles and its current return route as a dashed line. Under **Parameters → Spatial**, adjust capacity (0–8 sites), delay and retention. Browser defaults are three sites, three seconds before returning and 18 seconds before forgetting. Set sites to zero to replay earlier experiments. Node defaults keep spatial memory off.
+
+Choose **Laboratory → Spatial memory off vs on** for paired dynamic worlds with identical trade settings. The enabled arm uses three slots if the current setting is zero. [Study and reproduction instructions](experiments/spatial/README.md) cover the 1,800 pairs and an independent patch movement check.

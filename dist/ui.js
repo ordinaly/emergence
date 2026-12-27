@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id),canvas=$('pond'),ctx=canvas.getContext('2d'),g=$('graph').getContext('2d')
 ctx.scale(1.8,1.8)
 let w,selected,historyData,paused=false,mode=0,acc=0,last=performance.now()
-let config={...World.defaults,dynamic:true}
+let config={...World.defaults,dynamic:true,sites:3}
 function start(n){
  w=new World(config.seed,n,config)
  w.metrics=new Metrics(w)
@@ -58,6 +58,30 @@ function drawClimate(){
  }
  ctx.restore()
 }
+function drawSites(o){
+ const c=o.cells[0]
+ ctx.save()
+ for(const [index,s] of o.places.entries()){
+   const active=o.destination===s
+   ctx.strokeStyle=active?'#fff':'#86d6ff'
+   ctx.fillStyle=ctx.strokeStyle
+   ctx.lineWidth=active?2.5:1.5
+   ctx.beginPath()
+   ctx.arc(s.x,s.y,13,0,Math.PI*2)
+   ctx.stroke()
+   ctx.font='bold 14px monospace'
+   ctx.fillText(index+1,s.x+14,s.y-10)
+   if(!active)continue
+   const {dx,dy}=w.offset(c,s)
+   ctx.setLineDash([5,5])
+   ctx.beginPath()
+   ctx.moveTo(c.x,c.y);ctx.lineTo(c.x+dx,c.y+dy)
+   ctx.moveTo(s.x,s.y);ctx.lineTo(s.x-dx,s.y-dy)
+   ctx.stroke()
+   ctx.setLineDash([])
+ }
+ ctx.restore()
+}
 function draw(){
  ctx.clearRect(0,0,1000,700)
  drawClimate()
@@ -84,6 +108,8 @@ function draw(){
  ctx.beginPath();ctx.ellipse(0,0,13,9,0,0,7);ctx.fillStyle=c.flash?'#fff2aa':'#ffab4666';ctx.fill();ctx.strokeStyle='#ffd28b';ctx.stroke()
  dot(3,-.5,5,'#ffab46');dot(4,-1.5,2.6,'#ffe4a1');dot(-5,2,2,'#ffc068');dot(-3,-4,1,'#ffdc87');ctx.restore()
  }
+ if(selected&&w.life.includes(selected))drawSites(selected)
+ $('placesStatus').textContent=config.sites?'Spatial memory · '+w.returns+' routes · '+w.emptyReturns+' empty checks':'Spatial memory off'
  for(let key of ['births','deaths'])$(key).textContent=w[key]
  $('pop').textContent=w.life.length;$('food').textContent=w.food.length
  $('clock').textContent='Seed '+config.seed+' · '+Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
@@ -97,6 +123,8 @@ function draw(){
  $('detail').textContent=o?(w.life.includes(o)?
    `Family #${w.metrics.archive.records.get(o.id).root} · Gen ${o.gen} · ${o.exchanges} trades · Energy ${o.cells[0].energy.toFixed(1)}
 ${o.action}
+Sites ${o.places.length}/${config.sites} · ${o.returns} return attempts
+${o.places.map((s,i)=>'#'+(i+1)+' · '+((w.tick-s.tick)/30).toFixed(1)+'s ago'+(o.destination===s?' · target':'')).join('\n')}
 Curiosity ${o.genes.curiosity}/5 · Sociability ${o.genes.sociability}/5
 Risk tolerance ${o.genes.riskTolerance}/5
 Speed ${o.genes.speed} · Ideal ${w.ideal(o,'speed').toFixed(2)}
@@ -107,7 +135,7 @@ Blended · Speed ${signed(w.recall(o,'speed',w.context(o)))} · Sight ${signed(w
 ${o.mutationCount} trade mutations
 ${o.trial?'Observing '+o.trial.key+' · '+((o.trial.end-w.tick)/30).toFixed(1)+'s left':o.lesson?lessonText(o.lesson):'No experience yet'}
 ${o.latest?describe(o.latest):'No offers yet'}`:'Died of starvation.'):
-   `${config.dynamic?'Green rings mark patch centres. Orange marks drought.':'Meals add '+config.meal+' energy.'} Cells divide at ${config.split}. Inspect a cell to compare its traits with its current preferences. Purple rings mark swaps. Pink rings mark mutations.`
+   `${config.dynamic?'Green rings mark patch centres. Orange marks drought.':'Meals add '+config.meal+' energy.'} Cells divide at ${config.split}. Inspect a cell to see remembered sites in blue and its return route in white. Purple rings mark swaps. Pink rings mark mutations.`
  let data=historyData.concat([[w.life.length,w.food.length]]),max=Math.ceil(Math.max(1,...data.flat())/25)*25
  $('scale').textContent='0 – '+max
  g.clearRect(0,0,540,150);g.fillStyle='#263639';for(let i of [4,75,146])g.fillRect(0,i,540,2)
