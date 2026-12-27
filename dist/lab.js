@@ -2,6 +2,7 @@
 const engine=trialEngine(World)
 const bankKey='emergence.v1.population'
 const designs={
+ upkeep:['Free','Paid','Mixed populations with the same starting genes. B pays cognitive upkeep from Parameters → Cognition. Mutation and trading follow settings. Shares count all living cells at every tick, grouped by current or original founder strategy. Older five-trait populations receive seeded cognitive levels.'],
  prediction:['C0 Reactive','C2 Predictive','Dynamic worlds. C2 returns only to repeated meal sites with a forecast above the energy threshold. Uses Spatial settings or 3 slots if disabled.'],
  forecast:['C1 Spatial','C2 Predictive','Dynamic worlds with the same memory capacity (3 if disabled). C1 returns by recency. C2 weighs past meals, empty checks and travel cost.'],
  repeat:['C0 Reactive','Repeat','Dynamic worlds. Repeat revisits the most recent eligible site with two or more meals, without scoring travel or reward. Uses 3 slots if disabled.'],
@@ -14,7 +15,7 @@ const designs={
  exchange:['No swaps','Swaps','A blocks all trades. B uses the current trading policy.'],
  transplant:['Fresh','Transplant','Fresh and donor genes are tested at equal population size in the same environment.']
 }
-const measures={meals:'Meals',returns:'Return attempts',emptyReturns:'Empty checks',signals:'Food seen near target',meanPopulation:'Mean cells over time',secondsBelowFive:'Seconds below 5',memoryFlips:'Memory reversals',alive:'Final cells',minimum:'Lowest population',families:'Founder families',profiles:'Distinct genomes',births:'Births',deaths:'Deaths',swaps:'Swaps',extinct:'Extinction (%)'}
+const measures={reactive:'Reactive at end',spatial:'Spatial at end',repeat:'Repeat at end',predictive:'Predictive at end',mindEnergy:'Upkeep energy',mindSwaps:'Cognitive swaps',mindMutations:'Cognitive birth changes',meals:'Meals',returns:'Return attempts',emptyReturns:'Empty checks',signals:'Food seen near target',meanPopulation:'Mean cells over time',secondsBelowFive:'Seconds below 5',memoryFlips:'Memory reversals',alive:'Final cells',minimum:'Lowest population',families:'Founder families',profiles:'Distinct genomes',births:'Births',deaths:'Deaths',swaps:'Swaps',extinct:'Extinction (%)'}
 let bank=null,volatile=false,study=null,backToStats=false
 const coreLimit=Math.min(8,Math.max(2,(navigator.hardwareConcurrency||4)-1))
 $('workerCount').value=Math.min(4,coreLimit)
@@ -54,7 +55,7 @@ function previewPlan(){
   const mode=$('design').value,source=$('sourcePop')
   source.options[0].disabled=mode==='transplant'
   if(mode==='transplant'&&source.value==='fresh')source.value=bank?'saved':'current'
-  const stress=['learning','general','spatial','prediction','forecast','repeat','selective'].includes(mode)
+  const stress=['learning','general','spatial','prediction','forecast','repeat','selective','upkeep'].includes(mode)
   $('stress').hidden=!stress
   for(const input of $('stress').querySelectorAll('input'))input.disabled=!stress
   $('targetLabel').hidden=mode==='climate'||stress
@@ -87,12 +88,13 @@ function buildPlan(){
   const mode=$('design').value
   const population=$('sourcePop').value==='fresh'?null:engine.validate($('sourcePop').value==='current'?engine.snapshot(w):bank)
   const settings={...config,dynamic:$('destination').value==='dynamic'}
-  if(['learning','general','spatial','prediction','forecast','repeat','selective'].includes(mode)){
+  if(['learning','general','spatial','prediction','forecast','repeat','selective','upkeep'].includes(mode)){
     Object.assign(settings,{dynamic:true,rate:+$('supplyRate').value,volatility:+$('fluctuation').value})
   }
+  if(mode==='upkeep'&&(!settings.upkeep||!settings.sites))throw Error('Set positive upkeep and remembered sites before comparing cognitive costs.')
   if(['memory','learning','general'].includes(mode)&&(!w.exchangeEnabled||!settings.weight||!settings.learning||settings.policy!=='mutual'))
     throw Error('Enable swaps, mutual approval, learning and memory influence before testing memory.')
-  return {version:'0.13',mode,config:settings,exchange:w.exchangeEnabled,population,
+  return {version:'0.14',mode,config:settings,exchange:w.exchangeEnabled,population,
     start:+$('firstSeed').value,pairs:+$('replicates').value,duration:+$('duration').value,
     workers:Math.min(2*+$('replicates').value,+$('workerCount').value)}
 }
@@ -112,8 +114,14 @@ function results(){
       a:pairs.reduce((s,p)=>s+p[0].series[i][key],0)/pairs.length,
       b:pairs.reduce((s,p)=>s+p[1].series[i][key],0)/pairs.length}))
     lines('trialGraph',rows,['a','b'],labels.slice(0,2))
+    const shareRows={}
+    if(study.plan.mode==='upkeep')for(const k of World.strategies){
+      const label=k[0].toUpperCase()+k.slice(1)
+      shareRows[k+'Share']=label+' · cell time (%)'
+      shareRows[k+'FamilyShare']=label+' founders · family time (%)'
+    }
     $('summaryRows').innerHTML='<table><thead><tr><th>Mean · '+pairs.length+' pairs</th><th>'+labels[0]+'</th><th>'+labels[1]+'</th><th>B − A</th><th>Paired SE</th></tr></thead><tbody>'+
-      Object.entries(measures).map(([k,title])=>{
+      Object.entries({...shareRows,...measures}).map(([k,title])=>{
         const s=engine.summarize(pairs,k),factor=k==='extinct'?100:1
         return '<tr><td>'+title+'</td><td>'+pretty(s.a*factor)+'</td><td>'+pretty(s.b*factor)+'</td><td>'+signedLab(s.delta*factor)+'</td><td>'+(s.se==null?'—':pretty(s.se*factor))+'</td></tr>'
       }).join('')+'</tbody></table>'

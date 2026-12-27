@@ -10,12 +10,30 @@ Open [dist/index.html](dist/index.html) in a browser. No build or dependencies a
 
 Choose **Start with food only**, then **Add 5 organisms**. Use **Inspect** to follow one cell. Lower food growth to zero, watch its energy, then restore growth. The chart shows food and population over the last minute of simulated time.
 
-## Model · v0.13
+## Model · v0.14
 
 - [world.js](dist/world.js) runs 30 fixed steps per simulated second. The default is seed 47, 210 food particles and 18 organisms. Restart repeats that initial state.
 - Each organism has one cell. Cells wander or steer toward nearby food, gaining a base 16 per meal before regional modifiers. At 112 energy a cell divides, sharing its energy equally. At zero it dies.
 - The world holds up to 550 food particles and 250 organisms. Division requires no partner. Multicellularity is future work.
 - [ui.js](dist/ui.js) handles browser controls, the Canvas renderer and the population chart. The files in dist are the editable source.
+
+## Individual cognition
+
+The browser starts with mixed strategies. The coloured centre identifies a cell's current foraging rule. **Inspect** shows its founder's strategy, traits, memory and upkeep. **Analytics → Ecosystem** compares current strategies or founder groups over time. Use **Parameters → Cognition** to change upkeep, cognitive mutation or trading. Changing between fixed and evolving modes requires a restart. Node keeps earlier defaults for reproducibility.
+
+All five additional levels range from 1 to 5. Founders draw levels independently. Offspring copy current levels with a default 10% chance per cognitive level of changing one step within bounds. Swaps transfer a level, cancel active routes and trim sites to the new limits. Neither trades nor births transfer personal memories. Cognitive offers use the speed preference bias and hunger adjustment, reversed for caution, with separate learned corrections per trait.
+
+| Trait | Effect |
+|---|---|
+| Capacity | Site count is the minimum of the global limit, capacity minus one and investment minus one. Zero gives reactive foraging. |
+| Persistence | Scales retention by level divided by three. |
+| Sensitivity | Level 1 returns by recency, 2 requires repeated meals, 3–5 use predictive reward multipliers of 0.5, 1 and 1.5. |
+| Caution | Scales the predictive energy threshold by level divided by three. |
+| Investment | Limits sites and scales the confidence half-life by level divided by three. |
+
+Reactive foraging incurs zero additional upkeep. Every other cell pays `upkeep / 1000 × ((investment − 1) / 4 + slots × persistence / 20 + (sensitivity − 1) / 4)` per tick. Forecasts include that cost over travel time. These are configurable simulation assumptions.
+
+**Laboratory → Evolving cognition** compares free and paid upkeep with matched founders. [Read the 400-run study](experiments/cognition/README.md).
 
 ## Verify
 
@@ -44,7 +62,7 @@ A cell receives a fixed, seeded preference bias between −1 and 1 at birth. Thi
 
 ## Experiments
 
-[Parameters](dist/settings.js) groups 53 numeric settings under Spatial, Climate, Events, Value, Memory, Behaviour, Context, Genetics, Exchange, Food, Movement, Energy and World. The simulation pauses while a dialog is open. Apply live preserves existing cells and pending cooldowns. World changes require Apply & restart. Restart uses the current settings. Reloading the page restores defaults.
+[Parameters](dist/settings.js) groups 57 numeric settings under Cognition, Spatial, Climate, Events, Value, Memory, Behaviour, Context, Genetics, Exchange, Food, Movement, Energy and World. The simulation pauses while a dialog is open. Apply live preserves existing cells and pending cooldowns. World changes require Apply & restart. Restart uses the current settings. Reloading the page restores defaults.
 
 To isolate the effect of preferences, keep the seed fixed, restart with mutual approval, then repeat with personal preference strength, memory influence, risk adjustment and hunger influence both set to zero. With identical ideals and nonnegative fees and thresholds, no reciprocal single-trait swap can improve both scores above the threshold. Automatic mode provides a separate comparison.
 
@@ -70,9 +88,9 @@ Pink rings mark trade mutations. Open **Trade mutations** for the last 50 change
 
 Run `node experiments/context.js` to compare both features independently over 30 matched seeds at 120 seconds per run. With both features active, 44 of 143 eligible cell combinations mutated. Context changed 10 immediate trade outcomes relative to general recall on those same offers. These counts do not demonstrate improved survival.
 
-## Five inherited traits
+## Five original traits
 
-Each trait takes an integer from 1 to 5, giving 3,125 possible vectors. Founders draw all five levels independently. The three behavioural levels copy at division with the same per-trait birth mutation setting as speed and sight. Trades and combination-triggered mutations still involve only speed and sight. An independent random stream for the three additional traits preserves the earlier model when their effects are zero.
+Each trait takes an integer from 1 to 5, giving 3,125 possible vectors. Founders draw all current levels independently. The three behavioural levels copy at division with the same per-trait birth mutation setting as speed and sight. Speed and sight swaps can trigger combination mutations. Evolving mode also lets cells trade cognitive levels. An independent random stream for the three additional traits preserves the earlier model when their effects are zero.
 
 | Trait | Level 1 | Level 3 | Level 5 |
 | --- | --- | --- | --- |
@@ -80,7 +98,7 @@ Each trait takes an integer from 1 to 5, giving 3,125 possible vectors. Founders
 | Sociability | Avoid nearby cells | Ignore other cells while steering | Approach nearby cells |
 | Risk tolerance | Discount uncertain offers | No adjustment | Favour uncertain offers |
 
-Use **Inspect** to see the current action and all five levels. Under **Parameters → Behaviour**, each effect can be adjusted independently. Zero disables its influence without removing the inherited levels. A detected meal takes priority. Otherwise curiosity scales random turning, and sociability blends this wandering with steering relative to the nearest visible cell, including across world edges.
+Use **Inspect** to see the current action and all current levels. Under **Parameters → Behaviour**, each effect can be adjusted independently. Zero disables its influence without removing the inherited levels. A detected meal takes priority. Otherwise curiosity scales random turning, and sociability blends this wandering with steering relative to the nearest visible cell, including across world edges.
 
 In mutual mode the risk adjustment is the configured strength times (risk tolerance − 3) / 2, divided by one plus the number of completed observations for that trait in the current context. Familiar situations therefore reduce the effect. The counter compares the same trade with and without both risk adjustments. Automatic swaps ignore these scores. This is a heuristic for uncertainty, not a prediction of the probability of harm.
 
@@ -101,7 +119,7 @@ Run `node experiments/analytics.js` to pool outcomes across 30 default worlds (s
 
 ## Dynamic environments
 
-The browser starts in Dynamic mode. Choose **Climate settings → Environment → Stable · v0.7 → Apply & restart** for a baseline with the same starting seed. The Node constructor keeps stable mode by default for prior experiments. Use `new World(47,18,{dynamic:true,sites:3,predict:1})` for the browser defaults.
+The browser starts in Dynamic mode. Choose **Climate settings → Environment → Stable · v0.7 → Apply & restart** for a baseline with the same starting seed. The Node constructor keeps stable mode by default for prior experiments. Use `new World(47,18,{dynamic:true,sites:3,predict:1,evolve:1})` for the browser defaults.
 
 - A year lasts 80 simulated seconds. The growth target follows a sine wave around the base rate with 65% amplitude. Calm and volatile periods alternate every 30 seconds. Volatile periods add a seeded fluctuation of up to 35% every five seconds.
 - Patch centres drift at six units per second. Existing food stays put. New eastern food attempts have a 35% chance of moving west. Western meals yield 10.4 energy and eastern meals yield 21.6 by default. This combined treatment changes the overall energy supply.
@@ -114,7 +132,7 @@ Run `node experiments/climate.js` for 30 paired seeds over 160 simulated seconds
 
 Open **Analytics → Lineages**, or inspect a cell and choose **Trace family**. Select a founder (including extinct families), then follow the clickable path or direct offspring. Each initial or manually introduced cell starts a family. The parent retains its ID when dividing and the child gets a new ID. A family ends when its last living member dies.
 
-- Compare the parent's five traits at division with the child's birth levels to identify birth mutations. Compare the same child's initial and latest levels to see net changes during life. Swaps transfer traits without reassigning families. Intermediate changes can cancel each other.
+- Compare the parent's traits at division with the child's birth levels to identify birth mutations. Compare the same child's initial and latest levels to see net changes during life. Swaps transfer traits without reassigning families. Intermediate changes can cancel each other.
 - Effective families equals one divided by the sum of squared living family shares. It reaches the living family count when shares are equal. The empty population is shown as zero. Distinct birth combinations among living cells can rebound through mutation even as founder lines disappear.
 - The regional table groups living cells by present location. Switch between their original and current trait means. Neither location nor founder membership controls for differences in food supply.
 - The event panel retains up to 100 recent winters and droughts. It samples the whole world immediately before the first tick of the event and the first tick outside it. The survival denominators exclude later arrivals. Population and diversity totals include them. The follow-up checks diversity one quarter of the configured year after the event ends. Live edits can change timing and overlapping events can affect results.
@@ -130,6 +148,7 @@ Choose 1–500 consecutive seed pairs, 5–3,600 simulated seconds per run, and 
 
 | Experiment | A | B |
 | --- | --- | --- |
+| Evolving cognition | Mixed founders with free upkeep | Same founders with configured upkeep |
 | Stable vs dynamic | Stable environment | Dynamic environment |
 | Memory score off vs on | Zero direct memory score, experience still adjusts risk | Configured memory score |
 | Fixed vs contextual learning | No learning updates | Learning with 75% contextual weight |
@@ -139,7 +158,7 @@ Choose 1–500 consecutive seed pairs, 5–3,600 simulated seconds per run, and 
 
 Use fresh founders, copy the currently living cells or load a saved donor. The climate comparison can place the same donor population in both environments. The fresh comparison tests donor traits against new founders in the selected environment. For a held-out test, pick seeds that did not produce the donor. Repeating one donor across many environments measures how that donor behaves. Generalizing to evolved populations requires independently generated donors.
 
-**Population bank** stores one snapshot locally when storage is available. Download JSON to retain multiple donors. Only current speed, sight, curiosity, sociability and risk tolerance transfer. Each cell starts a new family with standard starting energy, randomized position, orientation and preference bias, and blank memory. In the lab, families count surviving starting lines, even when the donor cells were previously related. Snapshots are not resumable world saves.
+**Population bank** stores one snapshot locally when storage is available. Download JSON to retain multiple donors. Version 2 saves all ten levels. A version 1 donor receives seeded cognitive levels in evolving mode. Fixed strategy comparisons use the original five levels. Each cell starts a new family with standard starting energy, randomized position, orientation and preference bias, and blank memory. In the lab, families count surviving starting lines, even when the donor cells were previously related. Snapshots are not resumable world saves.
 
 **Results** shows means over complete pairs. The difference is B minus A. Paired SE is the sample standard deviation of differences divided by the square root of the number of pairs. Extinction differences use percentage points. Stop terminates active workers. Finished runs remain individually available, including unpaired results. Download before launching another batch or reloading. CSV contains one row per finished world with final trait means. Study JSON includes the parameter plan, donor, trajectories and final populations by pair and arm. The bank imports population JSON only.
 
@@ -151,12 +170,12 @@ Run `node experiments/transplant.js` to reproduce a held-out experiment. Thirty 
 
 ## Spatial memory
 
-Select a cell to see remembered meals as blue circles and its current return route as a dashed line. Under **Parameters → Spatial**, adjust capacity (0–8 sites), delay and retention. Browser defaults enable prediction with three sites, three seconds before returning and 18 seconds before forgetting. Set prediction to 0 for v0.12, or sites to zero for v0.11. Node defaults keep spatial memory off.
+Select a cell to see remembered meals as blue circles and its current return route as a dashed line. Under **Parameters → Spatial**, adjust capacity (0–8 sites), delay and retention. Browser defaults use evolving cognition with a three-site ceiling, three-second delay and 18-second base retention. Disable evolving cognition and restart for v0.13. Set prediction to 0 for v0.12, or sites to zero for v0.11. Node defaults keep spatial memory off.
 
 Choose **Laboratory → Spatial memory off vs on** for paired dynamic worlds with identical trade settings. The enabled arm uses three slots if the current setting is zero. [Study and reproduction instructions](experiments/spatial/README.md) cover the 1,800 pairs and an independent patch movement check.
 
 ## Predictive foraging
 
-Under **Parameters → Spatial**, C2 uses repeated meals, observed timing, empty checks, fading confidence and travel costs to choose whether to revisit a site. The default threshold is 2 energy units and the confidence half-life is 12 seconds. Switch prediction off for C1 or disable sites for C0. Switching prediction clears personal site histories. The inspector displays estimated net energy for sites with at least two meals.
+Under **Parameters → Spatial**, C2 uses repeated meals, observed timing, empty checks, fading confidence and travel costs to choose whether to revisit a site. The default threshold is 2 energy units and the confidence half-life is 12 seconds. In fixed mode switch prediction off for C1 or disable sites for C0. Switching prediction clears personal site histories. The inspector displays estimated net energy for sites with at least two meals.
 
 In **Laboratory**, compare any pair of C0, C1 and C2. The Repeat control tests whether the two-meal rule alone is useful against C0 or C2. [Study, chart, data and methods](experiments/prediction/README.md).

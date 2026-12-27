@@ -24,10 +24,10 @@ dialog label{font:14px system-ui;color:#deeae6}dialog input[type=range]{margin:5
 @media(max-width:600px){header{flex-wrap:wrap;gap:9px}nav{flex-wrap:wrap}dialog article{padding:12px}dialog footer{padding:10px}}
 button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:12px}#market h2{font-size:15px}#weather{white-space:pre-line;color:#b9ded2}#climateSettings{margin-bottom:12px}#environment{color:var(--mint)}
 </style><link rel="stylesheet" href="analytics.css"><link rel="stylesheet" href="lab.css">
-<header><h1><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#8cf1c0" stroke-width="1.8"><circle cx="18" cy="18" r="15"/><ellipse cx="18" cy="18" rx="7" ry="15" transform="rotate(45 18 18)"/><circle cx="14" cy="22" r="3" fill="#8cf1c0"/><circle cx="23" cy="13" r="2"/></svg>Emergence <small>v0.13</small></h1>
+<header><h1><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#8cf1c0" stroke-width="1.8"><circle cx="18" cy="18" r="15"/><ellipse cx="18" cy="18" rx="7" ry="15" transform="rotate(45 18 18)"/><circle cx="14" cy="22" r="3" fill="#8cf1c0"/><circle cx="23" cy="13" r="2"/></svg>Emergence <small>v0.14</small></h1>
 <nav><button id="openLab">Laboratory</button><button id="viewStats">Analytics</button><button id="configure">☷ Parameters</button><button id="reset" title="Restart original world" aria-label="Restart original world">↺</button><select id="speed" aria-label="Simulation speed"><option>0.5×</option><option selected>1×</option><option>2×</option><option>5×</option></select><button id="pause">Ⅱ　Pause</button></nav></header>
 <main><section><div class="field"><canvas id="pond" width="1800" height="1260" aria-label="Living ecosystem"></canvas></div>
-<footer class="row"><div class="tools"><button class="active">◎ Inspect</button><button>＋ Food</button><button>＋ Organism</button></div><span class="mono" id="clock"></span></footer><p id="hint">Select a cell to see its five traits and current behaviour.</p></section>
+<footer class="row"><div class="tools"><button class="active">◎ Inspect</button><button>＋ Food</button><button>＋ Organism</button></div><span class="mono" id="clock"></span></footer><p id="hint">Select a cell to see its traits and current behaviour.</p></section>
 <aside><article><div class="row"><h2>Population</h2><small id="status">● Live</small></div>
 <div class="stats"><div><i class="gold"></i>Organisms<strong id="pop"></strong></div><div><i></i>Food<strong class="green" id="food"></strong></div></div>
 <canvas id="graph" width="540" height="150"></canvas><div class="row"><label>Last 60 seconds</label><label id="scale"></label></div>
@@ -49,7 +49,7 @@ button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:1
   <div id="lineages" hidden>
  <div class="charts">
   <section><h2>Founder families</h2><div id="familyChart"></div><p>Effective families measures how evenly cells are distributed. If one family dominates, the effective count approaches one.</p></section>
-  <section><h2>Genetic diversity</h2><div id="typeChart"></div><p>Distinct five-trait combinations among living cells. Birth levels stay fixed in the archive. Current levels include changes after trades.</p></section>
+  <section><h2>Genetic diversity</h2><div id="typeChart"></div><p>Distinct inherited trait combinations among living cells. Birth levels stay fixed in the archive. Current levels include changes after trades.</p></section>
   <section class="wide"><div class="row"><h2>Family explorer</h2><button id="saveFamily">Export ancestry CSV ↓</button></div>
    <div class="row familyTools"><label>Founder <select id="familySelect"></select></label><label>Member <select id="memberSelect"></select></label></div>
    <div id="familyInfo"></div><div id="path"></div><div id="geneDiff"></div><div id="children"></div>
@@ -63,7 +63,7 @@ button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:1
  </div>
 <div id="overview">
  <div class="charts">
- <section><div class="row"><h2>Ecosystem</h2><select id="series" aria-label="Ecosystem measures"><option>Population & food</option><option>Births & deaths</option><option>Swaps & refusals</option><option>Decision changes</option><option>Spatial memory</option></select></div><div id="eco"></div><p id="ecoNote"></p></section>
+ <section><div class="row"><h2>Ecosystem</h2><select id="series" aria-label="Ecosystem measures"><option>Population & food</option><option>Births & deaths</option><option>Swaps & refusals</option><option>Decision changes</option><option>Spatial memory</option><option selected>Foraging strategies</option><option>Founder strategies</option></select></div><div id="eco"></div><p id="ecoNote"></p></section>
  <section><h2>Food supply</h2><div id="supply"></div><p id="weatherNote"></p></section>
  <section><div class="row"><h2>Regional distribution</h2><select id="regional" aria-label="Regional measure"><option>Cells</option><option>Food</option></select></div><div id="regions"></div><p id="regionNote"></p></section>
  <section><h2>Spatial clustering</h2><div id="clusters"></div><p id="groupNote"></p></section>
@@ -82,6 +82,7 @@ button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:1
  <form id="protocol">
  <fieldset id="labFields">
  <label>Experiment<select id="design">
+ <option value="upkeep">Evolving cognition · free vs paid</option>
  <option value="prediction">C0 Reactive vs C2 Predictive</option>
  <option value="forecast">C1 Spatial vs C2 Predictive</option>
  <option value="repeat">C0 Reactive vs Repeat</option>
@@ -115,7 +116,7 @@ button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:1
  <button id="capture">Save current population</button>
  <div class="row labActions"><button id="savePop">Download</button><button id="openPop">Load JSON</button></div>
  <input type="file" accept=".json,application/json" id="loadPop" hidden>
- <p>One local slot. Saving replaces the slot. Transplants copy the five current trait levels into new founders. Energy, positions, ancestry and memory reset.</p></article>
+ <p>One local slot. Saving replaces the slot. Transplants copy current trait levels into new founders. Energy, positions, ancestry and memory reset.</p></article>
  </section>
  <div class="labResults">
  <section>
@@ -123,7 +124,7 @@ button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:1
  <progress id="labProgress" value="0" max="1"></progress>
  <div id="lanes"></div><p id="labMessage" role="status"></p>
  </section>
- <section><div class="row"><h2>Mean trajectories</h2><select id="trajectory" aria-label="Trajectory measure"><option value="alive">Living cells</option><option value="families">Founder families</option><option value="profiles">Distinct genomes</option></select></div>
+ <section><div class="row"><h2>Mean trajectories</h2><select id="trajectory" aria-label="Trajectory measure"><option value="alive">Living cells</option><option value="families">Founder families</option><option value="profiles">Distinct genomes</option><option value="reactive">Reactive</option><option value="spatial">Spatial</option><option value="repeat">Repeat</option><option value="predictive">Predictive</option></select></div>
  <div id="trialGraph"></div><div id="summaryRows"></div>
  <p id="deltaNote"></p></section>
  <section><div class="row"><h2>Individual runs</h2><div class="row labActions"><button id="saveCSV" disabled>CSV ↓</button><button id="saveJSON" disabled>Study JSON ↓</button></div></div>

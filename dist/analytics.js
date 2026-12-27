@@ -1,9 +1,13 @@
-const traitNames=['Speed','Sight','Curiosity','Sociability','Risk tolerance']
+const traitNames=['Speed','Sight','Curiosity','Sociability','Risk tolerance','Capacity','Persistence','Sensitivity','Caution','Investment']
 const palette=['#8cf1c0','#ffc06c','#c2a1ff','#78cbfa','#ff8fae']
 let lastSample
-for(const id of ['genePick','factor']){
-  traits.forEach((k,i)=>$(id).add(new Option(traitNames[i],k)))
-  $(id).value='curiosity'
+function refreshTraits(){
+ for(const id of ['genePick','factor']){
+  const previous=$(id).value
+  $(id).replaceChildren()
+  w.metrics.keys.forEach((k,i)=>$(id).add(new Option(traitNames[i],k)))
+  $(id).value=w.metrics.keys.includes(previous)?previous:'curiosity'
+ }
 }
 const legend=(labels,colors=palette)=>'<div class="legend">'+labels.map((v,i)=>
   '<span><i style="background:'+colors[i]+'"></i>'+v+'</span>').join('')+'</div>'
@@ -52,10 +56,12 @@ function renderAnalytics(){
     [['births','deaths'],['Births','Deaths']],
     [['trades','declined'],['Swaps','Refusals']],
     [['memoryChanges','contextChanges','riskChanges'],['Memory','Context','Risk']],
-    [['returns','emptyReturns','signals'],['Started','Empty','Food nearby']]
+    [['returns','emptyReturns','signals'],['Started','Empty','Food nearby']],
+    [World.strategies,['Reactive','Spatial','Repeat','Predictive']],
+    [World.strategies.map(k=>k+'Origin'),['Reactive','Spatial','Repeat','Predictive']]
   ][$('series').selectedIndex]
   lines('eco',rows,keys,labels)
-  $('ecoNote').textContent=$('series').selectedIndex===4?'Food nearby counts routes interrupted by sight of food within 30 units of the target. The cell may never eat it. Other routes can expire or end early.':$('series').selectedIndex===0?`Run low · ${r.minimum} cells at ${r.minimumSeconds.toFixed(1)} s. Food counts available pieces.`:$('series').selectedIndex===3?'Cumulative decisions changed vs no memory, general memory only or neutral risk. Counts can overlap.':'Cumulative counts since the last restart.'
+  $('ecoNote').textContent=$('series').selectedIndex===6?(config.evolve?'Living descendants and founders grouped by the original founder’s strategy, even after mutation or trade.':'Enable evolving cognition to compare founder strategies.'):$('series').selectedIndex===5?'Living cells by current strategy. Cognitive swaps '+r.mindSwaps+' · inherited level changes '+r.mindMutations+' · upkeep '+r.mindEnergy.toFixed(1)+' energy.':$('series').selectedIndex===4?'Food nearby counts routes interrupted by sight of food within 30 units of the target. The cell may never eat it. Other routes can expire or end early.':$('series').selectedIndex===0?`Run low · ${r.minimum} cells at ${r.minimumSeconds.toFixed(1)} s. Food counts available pieces.`:$('series').selectedIndex===3?'Cumulative decisions changed vs no memory, general memory only or neutral risk. Counts can overlap.':'Cumulative counts since the last restart.'
   lines('supply',rows,['target','grown'],['Target / s','Grown / s'])
   $('weatherNote').textContent=r.season+' · '+(r.volatile?'Volatile':'Calm')+' · '+r.droughts+' droughts · '+r.lostFood+' food removed. Orange bands show droughts. Growth counts new natural food in the preceding second.'
   const regional=$('regional').selectedIndex?'Food':'Cells'
@@ -67,10 +73,10 @@ function renderAnalytics(){
   $('divNote').textContent='Each profile is one combination of curiosity, sociability and risk tolerance. '+r.profiles+' of 125 possible combinations are present. A profile can be shared by many cells.'
   const current=$('distribution').selectedIndex===0
   const counts=current?census(w).genes:bins()
-  if(!current)for(const hist of m.births.values())for(const key of traits)hist[key].forEach((n,i)=>counts[key][i]+=n)
+  if(!current)for(const hist of m.births.values())for(const key of m.keys)hist[key].forEach((n,i)=>counts[key][i]+=n)
   const total=counts.speed.reduce((a,b)=>a+b,0)
   $('heat').innerHTML='<table><tr><th>Level</th>'+[1,2,3,4,5].map(n=>'<th>'+n+'</th>').join('')+'</tr>'+
-    traits.map((key,i)=>'<tr><th>'+traitNames[i]+'</th>'+counts[key].map(n=>
+    m.keys.map((key,i)=>'<tr><th>'+traitNames[i]+'</th>'+counts[key].map(n=>
       '<td title="'+n+' of '+total+'" style="background:rgba(100,236,182,'+(0.04+.65*n/(total||1))+')">'+(total?Math.round(100*n/total)+'%':'—')+'</td>').join('')+'</tr>').join('')+'</table>'
   $('heatNote').textContent='n = '+total+' · '+(current?'Current levels include swaps and mutations.':'Initial levels of every cell, including founders and additions.')+' Each row shows a percentage distribution, rounded.'
   const gene=$('genePick').value

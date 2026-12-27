@@ -1,13 +1,16 @@
 // This module has no DOM dependencies. Browser workers and Node share the same runs.
 function trialEngine(World){
   const keys=['speed','sight','curiosity','sociability','riskTolerance']
+  const all=keys.concat(World.cognition)
+  const active=w=>w.p.evolve?all:keys
   function snapshot(w){
-    return {format:'emergence-population-1',seed:w.p.seed,tick:w.tick,
-      cells:w.life.map(o=>keys.map(k=>o.genes[k]))}
+    return {format:w.p.evolve?'emergence-population-2':'emergence-population-1',seed:w.p.seed,tick:w.tick,
+      cells:w.life.map(o=>active(w).map(k=>o.genes[k]))}
   }
   function validate(s){
-    if(s?.format!=='emergence-population-1'||!Array.isArray(s.cells)||!s.cells.length||s.cells.length>250||
-      !s.cells.every(row=>Array.isArray(row)&&row.length===5&&row.every(v=>Number.isInteger(v)&&v>=1&&v<=5))||
+    const size=s?.format==='emergence-population-1'?5:s?.format==='emergence-population-2'?10:0
+    if(!size||!Array.isArray(s.cells)||!s.cells.length||s.cells.length>250||
+      !s.cells.every(row=>Array.isArray(row)&&row.length===size&&row.every(v=>Number.isInteger(v)&&v>=1&&v<=5))||
       ![s.seed,s.tick].every(v=>Number.isSafeInteger(v)&&v>=0))throw Error('Choose a nonempty Emergence population JSON with 1–250 cells.')
     return {format:s.format,seed:s.seed,tick:s.tick,cells:s.cells.map(r=>r.slice())}
   }
@@ -26,7 +29,13 @@ function trialEngine(World){
     let exchange=plan.exchange
     const designs={spatial:['C0','C1'],prediction:['C0','C2'],forecast:['C1','C2'],
       selective:['repeat','C2'],repeat:['C0','repeat']}
+    if(plan.mode==='upkeep'){
+      p.dynamic=true
+      p.evolve=1
+      if(!arm)p.upkeep=0
+    }
     if(Object.hasOwn(designs,plan.mode)){
+      p.evolve=0
       const strategy=designs[plan.mode][arm]
       p.dynamic=true
       p.repeatOnly=strategy==='repeat'
@@ -45,23 +54,31 @@ function trialEngine(World){
     const w=new LabWorld(seed,donor?donor.cells.length:p.count,p)
     w.exchangeEnabled=exchange
     if(donor&&(plan.mode!=='transplant'||arm===1)){
-      w.life.forEach((o,i)=>keys.forEach((k,j)=>o.genes[k]=donor.cells[i][j]))
+      w.life.forEach((o,i)=>{
+        active(w).forEach((k,j)=>o.genes[k]=donor.cells[i][j]??o.genes[k])
+        if(p.evolve)o.origin=w.strategy(o)
+      })
     }
     return w
   }
   function measure(w){
-    return {seconds:w.tick/30,alive:w.life.length,
+    return {...w.minds(),seconds:w.tick/30,alive:w.life.length,
       families:new Set(w.life.map(o=>o.family)).size,
-      profiles:new Set(w.life.map(o=>keys.map(k=>o.genes[k]).join(''))).size}
+      profiles:new Set(w.life.map(o=>active(w).map(k=>o.genes[k]).join(''))).size}
   }
   function run(plan,seed,arm,progress=()=>{}){
     const w=prepare(plan,seed,arm),series=[measure(w)]
+    const ticks={reactive:0,spatial:0,repeat:0,predictive:0},familyTicks={...ticks}
     let total=0,low=0
     const stride=Math.ceil(plan.duration/100)
     for(let sec=1;sec<=plan.duration;sec++){
       for(let t=0;t<30;t++){
         w.step()
         total+=w.life.length
+        if(plan.mode==='upkeep')for(const o of w.life){
+          ticks[w.strategy(o)]++
+          familyTicks[o.origin]++
+        }
         if(w.life.length<5)low++
       }
       if(sec%stride===0||sec===plan.duration)series.push(measure(w))
@@ -71,7 +88,14 @@ function trialEngine(World){
       signals:w.signals,returns:w.returns,emptyReturns:w.emptyReturns,returnSeconds:w.returnTicks/30,
       meanPopulation:total/(30*plan.duration),secondsBelowFive:low/30,memoryFlips:w.changed,
       deaths:w.deaths,meals:w.meals,swaps:w.trades,extinct:Number(!w.life.length)}
-    for(const key of keys)result[key]=w.life.length?w.life.reduce((s,o)=>s+o.genes[key],0)/w.life.length:null
+    if(plan.mode==='upkeep')for(const k of World.strategies){
+      result[k+'Share']=total?100*ticks[k]/total:0
+      result[k+'FamilyShare']=total?100*familyTicks[k]/total:0
+    }
+    result.mindEnergy=w.mindEnergy
+    result.mindSwaps=w.mindSwaps
+    result.mindMutations=w.mindMutations
+    for(const key of active(w))result[key]=w.life.length?w.life.reduce((s,o)=>s+o.genes[key],0)/w.life.length:null
     return {result,series,population:snapshot(w)}
   }
   function summarize(pairs,key){

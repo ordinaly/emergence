@@ -1,5 +1,10 @@
 const groups = {
-  Spatial: ['Zero sites gives reactive foraging (C0). With sites enabled, prediction off (0) selects recent meals (C1). Prediction on (1) requires two nearby meals and a forecast above the threshold after travel costs (C2). Visible food always wins. A wait as long as retention prevents returns.',
+  Cognition: ['Evolving mode gives each cell five inherited traits. Capacity and investment each limit sites to their level minus one. Persistence scales memory duration. Sensitivity selects recent, repeat or predictive returns. Caution raises the forecast threshold. Upkeep is charged per tick in thousandths of energy, scaled by cognitive traits. Restart to change mode.',
+    ['evolve','Evolving cognition (0 off, 1 on)',0,1],
+    ['upkeep','Cognitive upkeep',0,60],
+    ['mindMutation','Mutation per cognitive trait (%)',0,100],
+    ['mindTrade','Trade cognitive traits (0 off, 1 on)',0,1]],
+  Spatial: ['In evolving mode, sensitivity overrides Prediction and genes scale the limits below. Zero sites gives reactive foraging (C0). With sites enabled, prediction off (0) selects recent meals (C1). Prediction on (1) requires two nearby meals and a forecast above the threshold after travel costs (C2). Visible food always wins. A wait as long as retention prevents returns.',
     ['predict','Prediction (0 off, 1 on)',0,1],
     ['threshold','Minimum net energy',0,30,.5],
     ['halfLife','Confidence half-life (s)',1,90],
@@ -34,7 +39,7 @@ const groups = {
   Context: ['At each offer, cells match memories by nearby food (2+), other cells (2+) and energy (half the division threshold or more). Unfamiliar contexts contribute zero. At 0% only general memory counts.',
     ['contextWeight','Context weight (%)',0,100],
     ['contextRadius','Neighbourhood radius',20,200]],
-  Genetics: ['After a swap, each cell checks the absolute gap between speed and sight. A matching gap can shift the retained trait one level. A gap of 0 means equal levels. Set chance to 0 to disable.',
+  Genetics: ['After a speed or sight swap, each cell checks the absolute gap between speed and sight. A matching gap can shift the retained trait one level. A gap of 0 means equal levels. Set chance to 0 to disable.',
     ['triggerGap','Trigger gap',0,4],
     ['tradeMutation','Chance per match (%)',0,100],
     ['mutation','Birth mutation per trait (%)',0,100]],
@@ -56,7 +61,7 @@ const groups = {
     ['energy','Starting energy',1,120],['patches','Food patches',1,50]]
 }
 const dialog=$('settings')
-let draft,active='Value'
+let draft,active='Cognition'
 const signed=n=>(n>0?'+':'')+n.toFixed(2)
 function contextText(c){
   return `${c.food} food · ${c.others} neighbours · ${c.energy.toFixed(1)} energy`
@@ -76,11 +81,11 @@ function describe(e,full=false){
 ${e.automatic?'Automatic': 'Min > '+e.margin+' · '+(e.left>e.margin?'yes':'no')+' / '+(e.right>e.margin?'yes':'no')}${e.contextual?'\nContext changed the decision':''}${e.mutations.length?'\n'+e.mutations.map(mutationText).join('\n'):''}${full?'\n#'+e.a+' · '+contextText(e.ctxA)+'\n#'+e.b+' · '+contextText(e.ctxB):''}`
 }
 function checkChanges(){
-  const restart=draft.dynamic!==config.dynamic||groups.World.slice(1).some(([k])=>draft[k]!==config[k])
+  const restart=draft.evolve!==config.evolve||draft.dynamic!==config.dynamic||groups.World.slice(1).some(([k])=>draft[k]!==config[k])
   const invalid=$('controls').querySelector(':invalid')
   $('apply').disabled=restart||!!invalid
   $('restart').disabled=!!invalid
-  $('note').textContent=draft.predict!==config.predict&&!invalid&&!restart?'Switching prediction clears remembered locations.':invalid?'Enter a valid value within the indicated range.':restart?'Initial conditions changed. Restart to apply.':'Apply live keeps the population. Restart begins a fresh run.'
+  $('note').textContent=!draft.evolve&&draft.predict!==config.predict&&!invalid&&!restart?'Switching prediction clears remembered locations.':invalid?'Enter a valid value within the indicated range.':restart?'Initial conditions changed. Restart to apply.':'Apply live keeps the population. Restart begins a fresh run.'
 }
 function renderControls(){
   $('environment').value=draft.dynamic?'dynamic':'stable'
@@ -116,10 +121,10 @@ $('configure').onclick=()=>{draft={...config};renderControls();dialog.showModal(
 $('climateSettings').onclick=()=>{active='Climate';$('configure').onclick()}
 $('environment').onchange=()=>{draft.dynamic=$('environment').value==='dynamic';checkChanges()}
 $('closeSettings').onclick=()=>dialog.close()
-$('defaults').onclick=()=>{draft={...World.defaults,dynamic:true,sites:3,predict:1};renderControls()}
+$('defaults').onclick=()=>{draft={...World.defaults,dynamic:true,sites:3,predict:1,evolve:1};renderControls()}
 $('restart').onclick=()=>{config=draft;start(config.count);dialog.close()}
 $('apply').onclick=()=>{
-  if(config.predict!==draft.predict)for(const o of w.life){
+  if(!draft.evolve&&config.predict!==draft.predict)for(const o of w.life){
     o.destination=null
     o.places=[]
   }

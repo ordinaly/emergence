@@ -1,9 +1,10 @@
 // Read-only observations. Never draw random numbers or mutate the simulation.
 const traits=['speed','sight','curiosity','sociability','riskTolerance']
+const allTraits=traits.concat((typeof module==='undefined'?World:require('./world')).cognition)
 const levels=()=>Array(5).fill(0)
-const bins=()=>Object.fromEntries(traits.map(k=>[k,levels()]))
+const bins=()=>Object.fromEntries(allTraits.map(k=>[k,levels()]))
 function countGenes(hist,o){
-  for(const key of traits)hist[key][o.genes[key]-1]++
+  for(const key of Object.keys(o.genes))hist[key][o.genes[key]-1]++
 }
 function census(w){
   const genes=bins(),profiles=new Set()
@@ -39,10 +40,11 @@ function proximity(life,radius=35){
 class Metrics{
   constructor(w){
     const Archive=typeof module==='undefined'?Lineage:require('./lineage.js')
+    this.keys=w.p.evolve?allTraits:traits
     this.archive=new Archive()
     this.births=new Map()
     this.rows=[]
-    this.outcomes=Object.fromEntries(traits.map(k=>[k,levels().map(()=>({ticks:0,meals:0,divisions:0,deaths:0,swaps:0}))]))
+    this.outcomes=Object.fromEntries(allTraits.map(k=>[k,levels().map(()=>({ticks:0,meals:0,divisions:0,deaths:0,swaps:0}))]))
     for(const o of w.life)this.born(o,null,w.tick,w.season)
     this.record(w)
   }
@@ -52,7 +54,7 @@ class Metrics{
     countGenes(this.births.get(o.gen),o)
   }
   exposure(o,meal,division,death){
-    for(const key of traits){
+    for(const key of this.keys){
       const group=this.outcomes[key][o.genes[key]-1]
       group.ticks++
       if(meal)group.meals++
@@ -61,20 +63,21 @@ class Metrics{
     }
   }
   swap(o){
-    for(const key of traits)this.outcomes[key][o.genes[key]-1].swaps++
+    for(const key of this.keys)this.outcomes[key][o.genes[key]-1].swaps++
   }
   snapshot(w){
     const {genes,profiles}=census(w)
     const westCells=w.life.filter(o=>o.cells[0].x<500).length
     const westFood=w.food.filter(f=>f.x<500).length
-    const row={...this.archive.summary(w),minimum:w.minimum,minimumSeconds:w.minimumTick/30,season:w.season,volatile:Number(w.volatile),target:w.growthRate,grown:w.lastGrowth,
+    const row={...w.minds(),mindSwaps:w.mindSwaps,mindMutations:w.mindMutations,mindEnergy:w.mindEnergy,...this.archive.summary(w),minimum:w.minimum,minimumSeconds:w.minimumTick/30,season:w.season,volatile:Number(w.volatile),target:w.growthRate,grown:w.lastGrowth,
       drought:Number(!!w.drought),droughts:w.droughts,lostFood:w.lostFood,
       westCells,eastCells:w.life.length-westCells,westFood,eastFood:w.food.length-westFood,
       seconds:w.tick/30,alive:w.life.length,food:w.food.length,profiles,
       signals:w.signals,returns:w.returns,emptyReturns:w.emptyReturns,returnSeconds:w.returnTicks/30,births:w.births,deaths:w.deaths,meals:w.meals,trades:w.trades,declined:w.rejected,
       mutations:w.mutationCount,memoryChanges:w.changed,contextChanges:w.contextChanges,
       riskChanges:w.riskChanges,...proximity(w.life)}
-    for(const key of traits)genes[key].forEach((count,i)=>row[key+(i+1)]=count)
+    for(const [k,n] of Object.entries(w.minds(true)))row[k+"Origin"]=n
+    for(const key of this.keys)genes[key].forEach((count,i)=>row[key+(i+1)]=count)
     return row
   }
   record(w){
@@ -90,4 +93,4 @@ class Metrics{
     return [Object.keys(this.rows[0]),...this.rows.map(r=>Object.values(r))].map(a=>a.join(',')).join('\n')+'\n'
   }
 }
-if(typeof module!=='undefined')module.exports={Metrics,proximity,traits,census}
+if(typeof module!=='undefined')module.exports={allTraits,Metrics,proximity,traits,census}

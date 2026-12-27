@@ -1,10 +1,11 @@
 const $=id=>document.getElementById(id),canvas=$('pond'),ctx=canvas.getContext('2d'),g=$('graph').getContext('2d')
 ctx.scale(1.8,1.8)
 let w,selected,historyData,paused=false,mode=0,acc=0,last=performance.now()
-let config={...World.defaults,dynamic:true,sites:3,predict:1}
+let config={...World.defaults,dynamic:true,sites:3,predict:1,evolve:1}
 function start(n){
  w=new World(config.seed,n,config)
  w.metrics=new Metrics(w)
+ refreshTraits()
  w.exchangeEnabled=$('exchange').checked
  selected=null;historyData=[[n,config.food]];acc=0
  $('rate').value=config.rate;$('rate').oninput()
@@ -20,7 +21,7 @@ $('clear').onclick=()=>start(0)
 $('batch').onclick=()=>{for(let i=0;i<5;i++)w.add();choose(0)}
 $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'▶　Play':'Ⅱ　Pause';$('status').textContent=paused?'Ⅱ Paused':'● Live'}
 const buttons=[...document.querySelectorAll('.tools button')]
-function choose(i){mode=i;buttons.forEach((b,k)=>b.classList.toggle('active',k===i));$('hint').textContent=['Select a cell to see its five traits and current behaviour.','Tap the water to scatter food. Maximum 550 pieces.','Tap the water to place a cell. Maximum 250 organisms.'][i]}
+function choose(i){mode=i;buttons.forEach((b,k)=>b.classList.toggle('active',k===i));$('hint').textContent=['Select a cell to see its traits and current behaviour.','Tap the water to scatter food. Maximum 550 pieces.','Tap the water to place a cell. Maximum 250 organisms.'][i]}
 buttons.forEach((b,i)=>b.onclick=()=>choose(i))
 canvas.onpointerdown=e=>{
  let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*1000/r.width,y=(e.clientY-r.top)*700/r.height
@@ -106,10 +107,13 @@ function draw(){
  let s=Math.sin(t*10+o.id)*6
  ctx.beginPath();ctx.moveTo(-9,0);ctx.bezierCurveTo(-18,s,-22,-s,-32,s*.5);ctx.lineWidth=1.6;ctx.strokeStyle='#ffcb79bb';ctx.stroke()
  ctx.beginPath();ctx.ellipse(0,0,13,9,0,0,7);ctx.fillStyle=c.flash?'#fff2aa':'#ffab4666';ctx.fill();ctx.strokeStyle='#ffd28b';ctx.stroke()
- dot(3,-.5,5,'#ffab46');dot(4,-1.5,2.6,'#ffe4a1');dot(-5,2,2,'#ffc068');dot(-3,-4,1,'#ffdc87');ctx.restore()
+ dot(3,-.5,5,config.evolve?palette[World.strategies.indexOf(w.strategy(o))]:'#ffab46');dot(4,-1.5,2.6,'#ffe4a1');dot(-5,2,2,'#ffc068');dot(-3,-4,1,'#ffdc87');ctx.restore()
  }
  if(selected&&w.life.includes(selected))drawSites(selected)
- $('placesStatus').textContent=config.sites?(config.predict?'C2 Predictive':'C1 Spatial')+' · '+w.returns+' routes · '+w.signals+' food sightings · '+w.emptyReturns+' empty checks':'C0 Reactive'
+ if(config.evolve){
+   const counts=w.minds()
+   $('placesStatus').innerHTML=World.strategies.map((k,i)=>'<span style="color:'+palette[i]+'">● '+k+' '+counts[k]+'</span>').join(' · ')+'<br>Upkeep '+w.mindEnergy.toFixed(1)+' energy · '+w.mindSwaps+' cognitive swaps'
+ }else $('placesStatus').textContent=config.sites?(config.predict?'C2 Predictive':'C1 Spatial')+' · '+w.returns+' routes · '+w.signals+' food sightings · '+w.emptyReturns+' empty checks':'C0 Reactive'
  for(let key of ['births','deaths'])$(key).textContent=w[key]
  $('pop').textContent=w.life.length;$('food').textContent=w.food.length
  $('clock').textContent='Seed '+config.seed+' · '+Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
@@ -123,8 +127,12 @@ function draw(){
  $('detail').textContent=o?(w.life.includes(o)?
    `Family #${w.metrics.archive.records.get(o.id).root} · Gen ${o.gen} · ${o.exchanges} trades · Energy ${o.cells[0].energy.toFixed(1)}
 ${o.action}
-Sites ${o.places.length}/${config.sites} · ${o.returns} return attempts
-${o.places.map((s,i)=>'#'+(i+1)+' · '+((w.tick-s.tick)/30).toFixed(1)+'s ago'+(config.predict?' · '+s.hits+' meals · '+s.misses+' empty'+(s.hits>1?' · '+w.forecast(o,s).toFixed(1)+' net energy':' · learning'):'')+(o.destination===s?' · target':'')).join('\n')}
+${config.evolve?`${w.strategy(o)} · founder ${o.origin}
+Capacity ${o.genes.capacity} · Persistence ${o.genes.persistence}
+Sensitivity ${o.genes.sensitivity} · Caution ${o.genes.caution} · Investment ${o.genes.investment}
+Upkeep ${(w.mindCost(o)*30).toFixed(2)}/s · retention ${w.retention(o).toFixed(1)}s
+`:''}Sites ${o.places.length}/${w.slots(o)} · ${o.returns} return attempts
+${o.places.map((s,i)=>'#'+(i+1)+' · '+((w.tick-s.tick)/30).toFixed(1)+'s ago'+(config.predict||config.evolve?' · '+s.hits+' meals · '+s.misses+' empty'+(w.strategy(o)==='predictive'?(s.hits>1?' · '+w.forecast(o,s).toFixed(1)+' net energy':' · learning'):''):'')+(o.destination===s?' · target':'')).join('\n')}
 Curiosity ${o.genes.curiosity}/5 · Sociability ${o.genes.sociability}/5
 Risk tolerance ${o.genes.riskTolerance}/5
 Speed ${o.genes.speed} · Ideal ${w.ideal(o,'speed').toFixed(2)}

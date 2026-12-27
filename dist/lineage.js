@@ -100,6 +100,7 @@ class Lineage {
   csv(w){
     const live=new Map(w.life.map(o=>[o.id,o]))
     const keys=['speed','sight','curiosity','sociability','riskTolerance']
+    if(w.p.evolve)keys.push(...w.constructor.cognition)
     const rows=[['id','founder','parent','generation','born_tick','death_tick','birth_region','birth_season','children','swaps','trade_mutations',
       ...['parent_at_division','birth','latest'].flatMap(p=>keys.map(k=>p+'_'+k))]]
     for(const r of this.records.values()){

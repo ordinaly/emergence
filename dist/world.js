@@ -1,6 +1,9 @@
 class World {
  static behaviour = ['curiosity','sociability','riskTolerance']
+ static cognition=['capacity','persistence','sensitivity','caution','investment']
+ static strategies=['reactive','spatial','repeat','predictive']
  static defaults = {
+   evolve:0,upkeep:12,mindMutation:10,mindTrade:1,
    predict:0,threshold:2,halfLife:12,sites:0,retention:18,wait:3,
    dynamic:false,year:80,seasonality:65,drift:6,contrast:35,
    regime:30,volatility:35,droughtEvery:45,droughtLength:12,droughtRadius:175,
@@ -16,6 +19,8 @@ class World {
  constructor(seed=47,count=18,settings={}){
  this.p={...World.defaults,...settings,seed,count}
  this.behaviourSeed=seed^0x3cf729
+ this.mindSeed=Math.imul(seed,0x9e3779b1)^0x376fe
+ this.mindEnergy=this.mindSwaps=this.mindMutations=0
  this.signals=0
  this.returns=0
  this.emptyReturns=0
@@ -121,11 +126,25 @@ class World {
    genes[name]=inherited===undefined ? 1+Math.floor(next()*5) :
      Math.max(1,Math.min(5,inherited+(next()<this.p.mutation/100?(next()<.5?-1:1):0)))
  }
+ if(this.p.evolve)for(const key of World.cognition){
+   const draw=()=>this.envRandom('mindSeed')
+   let value=parent?parent.genes[key]:1+Math.floor(draw()*5)
+   if(parent&&draw()<this.p.mindMutation/100){
+     value+=value===1?1:value===5?-1:draw()<.5?-1:1
+     this.mindMutations++
+   }
+   genes[key]=value
+ }
  this.preferenceSeed=(Math.imul(this.preferenceSeed,1664525)+1013904223)>>>0
  const bias=this.preferenceSeed/2147483648-1
  this.life.push({id:++this.id,gen,genes,bias,places:[],destination:null,returns:0,action:"Newborn",
    memory:{speed:0,sight:0},contexts:{},mutationCount:0,samples:0,balance:0,history:new Float64Array(301),
    since:this.tick,trial:null,ready:this.tick+30*this.p.maturity,exchanges:0,cells:[{x,y,a:this.rand()*6.283,energy,flash:0}]})
+ const newborn=this.life.at(-1)
+ if(this.p.evolve){
+   for(const key of World.cognition)newborn.memory[key]=0
+   newborn.origin=parent?.origin??this.strategy(newborn)
+ }
  this.metrics?.born(this.life.at(-1),parent,this.tick,this.season)
  }
  // Hunger shifts the preferred balance toward sight and away from costly speed.
@@ -133,6 +152,10 @@ class World {
    const p=this.p
    const hunger=1-2*Math.min(1,o.cells[0].energy/p.split)
    const tilt=p.variation*o.bias-p.urgency*hunger
+   if(World.cognition.includes(key)){
+     const preference=key==='caution'? -tilt:tilt
+     return Math.max(1,Math.min(5,3+preference))
+   }
    return Math.max(1,Math.min(5,3+(key==='speed'?tilt:-tilt)))
  }
  // Sample the local world at offer time, before paying or changing traits.
@@ -205,6 +228,7 @@ class World {
    const context=trial.context
    const local=o.contexts[context.id]??={speed:0,sight:0}
    local[key+"Count"]=(local[key+"Count"]??0)+1
+   local[key]??=0
    local[key]+=this.p.learning*(signal-local[key])
    o.samples++
    this.lessons++
@@ -259,7 +283,8 @@ class World {
        if(!eligible(b))continue
        const dx=Math.abs(u.x-v.x),dy=Math.abs(u.y-v.y)
        if(Math.min(dx,1000-dx)**2+Math.min(dy,700-dy)**2>p.radius**2)continue
-       const options=['speed','sight'].filter(key=>a.genes[key]!==b.genes[key])
+       const tradable=p.evolve&&p.mindTrade?['speed','sight',...World.cognition]:['speed','sight']
+       const options=tradable.filter(key=>a.genes[key]!==b.genes[key])
        if(!options.length)continue
        this.tradeSeed=(Math.imul(this.tradeSeed,1664525)+1013904223)>>>0
        const key=options[Math.floor(this.tradeSeed/4294967296*options.length)]
@@ -298,8 +323,16 @@ class World {
        if(accepted){
          a.genes[key]=to
          b.genes[key]=from
-         this.mutateAfterSwap(a,event)
-         this.mutateAfterSwap(b,event)
+         if(World.cognition.includes(key)){
+           this.mindSwaps++
+           for(const o of [a,b]){
+             o.destination=null
+             this.prune(o)
+           }
+         }else{
+           this.mutateAfterSwap(a,event)
+           this.mutateAfterSwap(b,event)
+         }
          this.trades++
        }else this.rejected++
        break
@@ -313,17 +346,38 @@ class World {
    dy-=700*Math.round(dy/700)
    return {dx,dy,d2:dx*dx+dy*dy}
  }
+ slots(o){
+   return this.p.evolve?Math.min(this.p.sites,o.genes.capacity-1,o.genes.investment-1):this.p.sites
+ }
+ strategy(o){
+   if(!this.slots(o))return 'reactive'
+   if(!this.p.evolve)return !this.p.predict?'spatial':this.p.repeatOnly?'repeat':'predictive'
+   return o.genes.sensitivity===1?'spatial':o.genes.sensitivity===2?'repeat':'predictive'
+ }
+ retention(o){
+   return this.p.retention*(this.p.evolve?o.genes.persistence/3:1)
+ }
+ mindCost(o){
+   if(!this.p.evolve||!this.slots(o))return 0
+   const g=o.genes
+   return this.p.upkeep/1000*((g.investment-1)/4+this.slots(o)*g.persistence/20+(g.sensitivity-1)/4)
+ }
+ minds(founders=false){
+   const counts={reactive:0,spatial:0,repeat:0,predictive:0}
+   for(const o of this.life)counts[founders?o.origin??this.strategy(o):this.strategy(o)]++
+   return counts
+ }
  prune(o){
    const sites=o.places
-   while(sites.length&&(sites.length>this.p.sites||
-         this.tick-sites.at(-1).tick>=30*this.p.retention))sites.pop()
+   while(sites.length&&(sites.length>this.slots(o)||
+         this.tick-sites.at(-1).tick>=30*this.retention(o)))sites.pop()
    if(o.destination&&!sites.includes(o.destination))o.destination=null
  }
  remember(o,f){
-   if(!this.p.sites)return
+   if(!this.slots(o))return
    // Consolidate nearby meals. Never keep a reference to a moving resource.
    const site={x:f.x,y:f.y,tick:this.tick}
-   if(this.p.predict){
+   if(this.p.predict||this.p.evolve){
      const prior=o.places.find(s=>this.offset(f,s).d2<=30**2)
      const gap=prior?(this.tick-prior.tick)/30:0
      site.hits=(prior?.hits??0)+1
@@ -343,17 +397,18 @@ class World {
    const elapsed=(this.tick-(s.checked??s.tick))/30
    const travel=Math.sqrt(this.offset(c,s).d2)/((.49+.15*g.speed)*p.pace/100)
    const ready=1-Math.exp(-(elapsed+travel/30)/Math.max(.5,s.interval))
-   const confidence=(s.hits-1)/(s.hits+s.misses)*2**(-age/p.halfLife)
+   const confidence=(s.hits-1)/(s.hits+s.misses)*2**(-age/(p.halfLife*(p.evolve?g.investment/3:1)))
    const cost=travel*(p.basal+p.moveCost*g.speed**2+p.eyeCost*g.sight)/1000
-   return s.reward*confidence*ready-cost
+   return s.reward*confidence*ready*(p.evolve?(g.sensitivity-2)/2:1)-cost-travel*this.mindCost(o)
  }
  chooseSite(o,range){
    const p=this.p,c=o.cells[0]
-   let best=null,value=p.threshold
+   const strategy=this.strategy(o)
+   let best=null,value=p.threshold*(p.evolve?o.genes.caution/3:1)
    for(const s of o.places){
      if(this.tick-(s.checked??s.tick)<30*p.wait||this.offset(c,s).d2<=range**2)continue
-     if(!p.predict)return s
-     if(p.repeatOnly){if(s.hits>=2)return s;continue}
+     if(strategy==='spatial')return s
+     if(strategy==='repeat'){if(s.hits>=2)return s;continue}
      const score=this.forecast(o,s)
      if(score>value){best=s;value=score}
    }
@@ -373,7 +428,7 @@ class World {
    const {dx,dy,d2}=this.offset(c,o.destination)
    // Called only when no meal is visible. Discard a checked, empty location.
    if(d2<=range**2){
-     if(p.predict){
+     if(this.strategy(o)!=='spatial'){
        o.destination.misses++
        o.destination.checked=this.tick
      }else o.places.splice(o.places.indexOf(o.destination),1)
@@ -415,7 +470,9 @@ class World {
  const speed=(.49+.15*o.genes.speed)*p.pace/100
  c.x=(c.x+speed*Math.cos(c.a)+1000)%1000
  c.y=(c.y+speed*Math.sin(c.a)+700)%700
- const cost=(p.basal+p.moveCost*o.genes.speed**2+p.eyeCost*o.genes.sight)/1000
+ const upkeep=this.mindCost(o)
+ this.mindEnergy+=upkeep
+ const cost=(p.basal+p.moveCost*o.genes.speed**2+p.eyeCost*o.genes.sight)/1000+upkeep
  c.energy=Math.min(Math.max(120,p.split),c.energy-cost)
  // Gross foraging return, excluding transfers to offspring and the separately priced fee.
  this.observe(o,meal-cost)
