@@ -53,8 +53,8 @@ function encounter() {
   w.add(999, 50)
   w.add(1, 50)
   const [a, b] = w.life
-  a.genes = {speed: 2, sight: 4}
-  b.genes = {speed: 5, sight: 4}
+  a.genes = {curiosity:3,sociability:3,riskTolerance:3,speed: 2, sight: 4}
+  b.genes = {curiosity:3,sociability:3,riskTolerance:3,speed: 5, sight: 4}
   w.p.policy = "automatic"
   w.tick = 90
   return w
@@ -215,7 +215,7 @@ test('offspring start without personal experience', () => {
 })
 
 test('zero influence reproduces the previous seed 47 run while recording outcomes', () => {
-  const w=new World(47,18,{weight:0,tradeMutation:0})
+  const w=new World(47,18,{weight:0,tradeMutation:0,curiosityEffect:0,socialEffect:0,riskEffect:0})
   advance(w,120)
   assert.deepEqual([w.trades,w.rejected,w.life.length,w.changed],[17,122,31,0])
   assert.ok(w.lessons>0)
@@ -290,4 +290,69 @@ test('declines, disabled mutations and mismatched gaps cannot change retained tr
     assert.equal(w.mutationCount,0)
     assert.deepEqual(w.life.map(o=>o.genes.sight),[4,4])
   }
+})
+
+test('all three dispositions copy at birth and mutate independently within bounds',()=>{
+  const w=new World(18,1,{mutation:0})
+  const parent=w.life[0]
+  for(const key of World.behaviour)parent.genes[key]=3
+  w.add(10,20,60,2,parent)
+  assert.deepEqual(w.life[1].genes,parent.genes)
+  w.p.mutation=100
+  for(let i=0;i<20;i++){
+    w.add(20,30,60,2,parent)
+    for(const key of World.behaviour)assert.equal(Math.abs(w.life.at(-1).genes[key]-3),1)
+  }
+  assert.equal(Object.keys(parent.genes).length,5)
+})
+
+test('curiosity changes heading persistence with other drives held constant',()=>{
+  function deviation(level){
+    const w=new World(7,1,{food:0,rate:0})
+    const o=w.life[0],a=o.cells[0].a
+    o.genes.curiosity=level
+    w.step()
+    return Math.abs(o.cells[0].a-a)
+  }
+  assert.ok(deviation(5)<deviation(3)&&deviation(3)<deviation(1))
+})
+
+test('sociability changes steering across a boundary while food takes priority',()=>{
+  const w=encounter(),o=w.life[0],c=o.cells[0]
+  w.p.wander=0
+  c.a=Math.PI/2
+  o.genes.sociability=5
+  w.roam(o)
+  assert.ok(c.a<Math.PI/2)
+  c.a=Math.PI/2
+  o.genes.sociability=1
+  w.roam(o)
+  assert.ok(c.a>Math.PI/2)
+  w.grow(999,70)
+  w.step()
+  assert.equal(o.action,'Seeking food')
+})
+
+test('risk can change a close vote and fades with relevant experience',()=>{
+  const w=offer(),[a,b]=w.life
+  w.p.margin=11
+  a.genes.riskTolerance=b.genes.riskTolerance=5
+  const ctx=w.context(a)
+  assert.equal(w.risk(a,'speed',ctx),2)
+  w.trade()
+  assert.equal(w.riskChanges,1)
+  assert.equal(w.trades,1)
+  assert.equal(a.genes.riskTolerance,5)
+  a.contexts[ctx.id]={speedCount:3}
+  assert.equal(w.risk(a,'speed',ctx),.5)
+  assert.equal(w.risk(a,'sight',ctx),2)
+  a.genes.riskTolerance=1
+  assert.equal(w.risk(a,'speed',ctx),-.5)
+})
+
+test('behavioural differences alone never open a swap',()=>{
+  const w=encounter()
+  w.life[1].genes={...w.life[0].genes,curiosity:5,sociability:2,riskTolerance:1}
+  w.trade()
+  assert.equal(w.events.length,0)
 })

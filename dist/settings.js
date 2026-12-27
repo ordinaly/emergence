@@ -9,6 +9,10 @@ const groups = {
     ['horizon','Observation window per side (s)',1,10],
     ['learning','Learning rate',0,1,.05],
     ['weight','Memory influence',0,15,.5]],
+  Behaviour: ['Level 3 is neutral. Curiosity changes how straight cells travel. Sociability steers them toward or away from neighbours. Food takes priority. Risk tolerance affects uncertain trades. Set any effect to zero to isolate the others.',
+    ['curiosityEffect','Curiosity effect (%)',0,100],
+    ['socialEffect','Social steering (%)',0,100],
+    ['riskEffect','Risk adjustment (points)',0,8,.25]],
   Context: ['At each offer, cells match memories by nearby food (2+), other cells (2+) and energy (half the division threshold or more). Unfamiliar contexts contribute zero. At 0% only general memory counts.',
     ['contextWeight','Context weight (%)',0,100],
     ['contextRadius','Neighbourhood radius',20,200]],
@@ -50,7 +54,7 @@ ${contextText(l.context)}\nGeneral ${signed(l.value)} · Local ${signed(l.local)
 function describe(e,full=false){
   const score=n=>(n>0?'+':'')+n.toFixed(2)
   return `${e.accepted?'Swapped':'Declined'} · ${e.key} ${e.from} ↔ ${e.to}
-#${e.a} ${score(e.left)}  /  #${e.b} ${score(e.right)}${e.adjA||e.adjB?'\nMemory '+signed(e.adjA)+' / '+signed(e.adjB):''}${e.changed?'\nMemory changed the decision':''}
+#${e.a} ${score(e.left)}  /  #${e.b} ${score(e.right)}${e.adjA||e.adjB?'\nMemory '+signed(e.adjA)+' / '+signed(e.adjB):''}${e.riskA||e.riskB?'\nRisk '+signed(e.riskA)+' / '+signed(e.riskB):''}${e.riskChanged?'\nRisk changed the decision':''}${e.changed?'\nMemory changed the decision':''}
 ${e.automatic?'Automatic': 'Min > '+e.margin+' · '+(e.left>e.margin?'yes':'no')+' / '+(e.right>e.margin?'yes':'no')}${e.contextual?'\nContext changed the decision':''}${e.mutations.length?'\n'+e.mutations.map(mutationText).join('\n'):''}${full?'\n#'+e.a+' · '+contextText(e.ctxA)+'\n#'+e.b+' · '+contextText(e.ctxB):''}`
 }
 function checkChanges(){

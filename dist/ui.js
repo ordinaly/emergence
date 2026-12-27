@@ -18,7 +18,7 @@ $('clear').onclick=()=>start(0)
 $('batch').onclick=()=>{for(let i=0;i<5;i++)w.add();choose(0)}
 $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'▶　Play':'Ⅱ　Pause';$('status').textContent=paused?'Ⅱ Paused':'● Live'}
 const buttons=[...document.querySelectorAll('.tools button')]
-function choose(i){mode=i;buttons.forEach((b,k)=>b.classList.toggle('active',k===i));$('hint').textContent=['Select an organism to follow its energy and traits.','Tap the water to scatter food. Maximum 550 pieces.','Tap the water to place a cell. Maximum 250 organisms.'][i]}
+function choose(i){mode=i;buttons.forEach((b,k)=>b.classList.toggle('active',k===i));$('hint').textContent=['Select a cell to see its five traits and current behaviour.','Tap the water to scatter food. Maximum 550 pieces.','Tap the water to place a cell. Maximum 250 organisms.'][i]}
 buttons.forEach((b,i)=>b.onclick=()=>choose(i))
 canvas.onpointerdown=e=>{
  let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*1000/r.width,y=(e.clientY-r.top)*700/r.height
@@ -58,12 +58,15 @@ function draw(){
  $('clock').textContent='Seed '+config.seed+' · '+Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
  $('trades').textContent=w.trades+' ✓  '+w.rejected+' ×'
  $('ledger').textContent=w.events.length?describe(w.events[0]):w.exchangeEnabled?'Waiting for a trading pair…':'Exchange off'
- $('learningStats').textContent=w.lessons+' observations · '+w.changed+' decisions changed by memory · '+w.contextChanges+' changed vs general memory'
+ $('learningStats').textContent=w.lessons+' observations · '+w.changed+' decisions changed by memory · '+w.contextChanges+' changed vs general memory · '+w.riskChanges+' changed by risk tolerance'
  $('mutations').textContent='Trade mutations · '+w.mutationCount+' / '+w.matches+' matches'
  $('subject').textContent=selected?'Organism #'+selected.id:'Cell behaviour'
  const o=selected
  $('detail').textContent=o?(w.life.includes(o)?
    `Gen ${o.gen} · ${o.exchanges} trades · Energy ${o.cells[0].energy.toFixed(1)}
+${o.action}
+Curiosity ${o.genes.curiosity}/5 · Sociability ${o.genes.sociability}/5
+Risk tolerance ${o.genes.riskTolerance}/5
 Speed ${o.genes.speed} · Ideal ${w.ideal(o,'speed').toFixed(2)}
 Sight ${o.genes.sight} · Ideal ${w.ideal(o,'sight').toFixed(2)}
 ${contextText(w.context(o))}

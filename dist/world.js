@@ -1,5 +1,7 @@
 class World {
+ static behaviour = ['curiosity','sociability','riskTolerance']
  static defaults = {
+   curiosityEffect:75,socialEffect:60,riskEffect:2,
    contextWeight:75,contextRadius:85,tradeMutation:35,triggerGap:0,
    horizon:3,learning:0.5,weight:5,
    seed:47,count:18,food:210,patches:13,cluster:58,rate:5,meal:16,reach:11,
@@ -10,6 +12,8 @@ class World {
  }
  constructor(seed=47,count=18,settings={}){
  this.p={...World.defaults,...settings,seed,count}
+ this.behaviourSeed=seed^0x3cf729
+ this.riskChanges=0
  this.rejected=0
  this.preferenceSeed=seed^0x6315
  this.seed=seed; this.food=[]; this.life=[]; this.tick=this.births=this.deaths=this.id=this.meals=0; this.rate=this.p.rate;this.credit=0
@@ -43,9 +47,19 @@ class World {
    ? Math.max(1,Math.min(5,value+(this.rand()<this.p.mutation/100?(this.rand()<.5?-1:1):0)))
    : 1+Math.floor(this.rand()*5)
  const genes={speed:gene(parent?.genes.speed),sight:gene(parent?.genes.sight)}
+ // Keep new draws independent of the original food, movement and trait streams.
+ const next=()=>{
+   this.behaviourSeed=(Math.imul(this.behaviourSeed,1664525)+1013904223)>>>0
+   return this.behaviourSeed/4294967296
+ }
+ for(const name of World.behaviour){
+   const inherited=parent?.genes[name]
+   genes[name]=inherited===undefined ? 1+Math.floor(next()*5) :
+     Math.max(1,Math.min(5,inherited+(next()<this.p.mutation/100?(next()<.5?-1:1):0)))
+ }
  this.preferenceSeed=(Math.imul(this.preferenceSeed,1664525)+1013904223)>>>0
  const bias=this.preferenceSeed/2147483648-1
- this.life.push({id:++this.id,gen,genes,bias,
+ this.life.push({id:++this.id,gen,genes,bias,action:"Newborn",
    memory:{speed:0,sight:0},contexts:{},mutationCount:0,samples:0,balance:0,history:new Float64Array(301),
    since:this.tick,trial:null,ready:this.tick+30*this.p.maturity,exchanges:0,cells:[{x,y,a:this.rand()*6.283,energy,flash:0}]})
  }
@@ -125,12 +139,44 @@ class World {
    o.memory[key]+=this.p.learning*(signal-o.memory[key])
    const context=trial.context
    const local=o.contexts[context.id]??={speed:0,sight:0}
+   local[key+"Count"]=(local[key+"Count"]??0)+1
    local[key]+=this.p.learning*(signal-local[key])
    o.samples++
    this.lessons++
    o.lesson={context,local:local[key],id:o.id,key,delta,before,after,seconds:ticks/30,value:o.memory[key],tick:this.tick}
    this.recent.unshift(o.lesson)
    this.recent.length=Math.min(50,this.recent.length)
+ }
+ // Uncertain offers matter less as relevant experience accumulates.
+ risk(o,key,context){
+   const count=o.contexts[context.id]?.[key+'Count']??0
+   return this.p.riskEffect*(o.genes.riskTolerance-3)/2/(1+count)
+ }
+ roam(o){
+   const c=o.cells[0],p=this.p
+   // Curiosity changes heading persistence without changing travel speed.
+   const persistence=(o.genes.curiosity-3)*p.curiosityEffect/200
+   const drift=(this.rand()-.5)*p.wander/100*(1-persistence)
+   const social=(o.genes.sociability-3)*p.socialEffect/200
+   let target=null,best=((30+8*o.genes.sight)*p.vision/100)**2
+   if(social)for(const other of this.life){
+     if(other===o)continue
+     const v=other.cells[0]
+     let dx=v.x-c.x,dy=v.y-c.y
+     dx-=1000*Math.round(dx/1000)
+     dy-=700*Math.round(dy/700)
+     const d=dx*dx+dy*dy
+     if(d>0&&d<best){
+       best=d
+       target=Math.atan2(dy,dx)+(social<0?Math.PI:0)
+     }
+   }
+   o.action=persistence>0?'Exploring':persistence<0?'Searching locally':'Wandering'
+   if(target===null){c.a+=drift;return}
+   o.action=social>0?'Approaching a neighbour':'Avoiding a neighbour'
+   const diff=Math.atan2(Math.sin(target-c.a),Math.cos(target-c.a))
+   const turn=Math.max(-p.turn/100,Math.min(p.turn/100,diff))
+   c.a+=drift*(1-Math.abs(social))+turn*Math.abs(social)
  }
  baseQuote(o,key,incoming){
    const ideal=this.ideal(o,key)
@@ -153,8 +199,10 @@ class World {
        this.tradeSeed=(Math.imul(this.tradeSeed,1664525)+1013904223)>>>0
        const key=options[Math.floor(this.tradeSeed/4294967296*options.length)]
        const from=a.genes[key],to=b.genes[key]
-       const baseA=this.baseQuote(a,key,to),baseB=this.baseQuote(b,key,from)
        const ctxA=this.context(a),ctxB=this.context(b)
+       const riskA=this.risk(a,key,ctxA),riskB=this.risk(b,key,ctxB)
+       const rawA=this.baseQuote(a,key,to),rawB=this.baseQuote(b,key,from)
+       const baseA=rawA+riskA,baseB=rawB+riskB
        const adjA=this.adjustment(a,key,to,ctxA),adjB=this.adjustment(b,key,from,ctxB)
        const direction=Math.sign(to-from)*p.weight
        const general=Math.min(baseA+direction*a.memory[key],baseB-direction*b.memory[key])>p.margin
@@ -166,7 +214,9 @@ class World {
        if(changed)this.changed++
        const contextual=!automatic&&general!==accepted
        if(contextual)this.contextChanges++
-       const event={ctxA,ctxB,contextual,mutations:[],adjA,adjB,changed,tick:this.tick,a:a.id,b:b.id,key,from,to,left,right,accepted,automatic,margin:p.margin}
+       const riskChanged=!automatic&&accepted!==(Math.min(rawA+adjA,rawB+adjB)>p.margin)
+       if(riskChanged)this.riskChanges++
+       const event={riskA,riskB,riskChanged,ctxA,ctxB,contextual,mutations:[],adjA,adjB,changed,tick:this.tick,a:a.id,b:b.id,key,from,to,left,right,accepted,automatic,margin:p.margin}
        this.events.unshift(event)
        this.events.length=Math.min(50,this.events.length)
        for(const partner of [a,b]){
@@ -204,9 +254,9 @@ class World {
  if(d<best){best=d;target=j;angle=Math.atan2(dy,dx)}
  }
  c.flash=Math.max(0,c.flash-.05)
- if(best<p.reach**2){this.food.splice(target,1);c.energy+=p.meal;this.meals++;c.flash=1}
- else if(target>=0)c.a+=Math.max(-p.turn/100,Math.min(p.turn/100,Math.atan2(Math.sin(angle-c.a),Math.cos(angle-c.a))))
- else c.a+=(this.rand()-.5)*p.wander/100
+ if(best<p.reach**2){o.action="Feeding";this.food.splice(target,1);c.energy+=p.meal;this.meals++;c.flash=1}
+ else if(target>=0){o.action="Seeking food";c.a+=Math.max(-p.turn/100,Math.min(p.turn/100,Math.atan2(Math.sin(angle-c.a),Math.cos(angle-c.a))))
+ }else this.roam(o)
  const speed=(.49+.15*o.genes.speed)*p.pace/100
  c.x=(c.x+speed*Math.cos(c.a)+1000)%1000
  c.y=(c.y+speed*Math.sin(c.a)+700)%700

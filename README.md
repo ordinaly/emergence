@@ -10,7 +10,7 @@ Open [dist/index.html](dist/index.html) in a browser. No build or dependencies a
 
 Choose **Start with food only**, then **Add 5 organisms**. Use **Inspect** to follow one cell. Lower food growth to zero, watch its energy, then restore growth. The chart shows food and population over the last minute of simulated time.
 
-## Model · v0.5
+## Model · v0.6
 
 - [world.js](dist/world.js) runs 30 fixed steps per simulated second. The default is seed 47, 210 food particles and 18 organisms. Restart repeats that initial state.
 - Each organism has one cell. Cells wander or steer toward nearby food, gaining 16 per meal. At 112 energy a cell divides, sharing its energy equally. At zero it dies.
@@ -44,9 +44,9 @@ A cell receives a fixed, seeded preference bias between −1 and 1 at birth. Thi
 
 ## Experiments
 
-[Parameters](dist/settings.js) groups 35 numeric settings under Value, Memory, Context, Genetics, Exchange, Food, Movement, Energy and World. The simulation pauses while a dialog is open. Apply live preserves existing cells and pending cooldowns. World changes require Apply & restart. Restart uses the current settings. Reloading the page restores defaults.
+[Parameters](dist/settings.js) groups 38 numeric settings under Value, Memory, Behaviour, Context, Genetics, Exchange, Food, Movement, Energy and World. The simulation pauses while a dialog is open. Apply live preserves existing cells and pending cooldowns. World changes require Apply & restart. Restart uses the current settings. Reloading the page restores defaults.
 
-To isolate the effect of preferences, keep the seed fixed, restart with mutual approval, then repeat with personal preference strength, memory influence and hunger influence both set to zero. With identical ideals and nonnegative fees and thresholds, no reciprocal single-trait swap can improve both scores above the threshold. Automatic mode provides a separate comparison.
+To isolate the effect of preferences, keep the seed fixed, restart with mutual approval, then repeat with personal preference strength, memory influence, risk adjustment and hunger influence both set to zero. With identical ideals and nonnegative fees and thresholds, no reciprocal single-trait swap can improve both scores above the threshold. Automatic mode provides a separate comparison.
 
 ## Experiential value
 
@@ -69,3 +69,19 @@ Run `node experiments/memory.js` for paired 120-second runs with seeds 1–30 an
 Pink rings mark trade mutations. Open **Trade mutations** for the last 50 changes or **Decisions** for each offer's context. Mutated cells skip the current learning update because the effects of the two changes are entangled. Their new values can pass to offspring. Personal experience stays with the original cell. These are game rules for an artificial world.
 
 Run `node experiments/context.js` to compare both features independently over 30 matched seeds at 120 seconds per run. With both features active, 44 of 143 eligible cell combinations mutated. Context changed 10 immediate trade outcomes relative to general recall on those same offers. These counts do not demonstrate improved survival.
+
+## Five inherited traits
+
+Each trait takes an integer from 1 to 5, giving 3,125 possible vectors. Founders draw all five levels independently. The three behavioural levels copy at division with the same per-trait birth mutation setting as speed and sight. Trades and combination-triggered mutations still involve only speed and sight. An independent random stream for the three additional traits preserves the earlier model when their effects are zero.
+
+| Trait | Level 1 | Level 3 | Level 5 |
+| --- | --- | --- | --- |
+| Curiosity | More turns, local search | Ordinary wandering | Straighter exploration |
+| Sociability | Avoid nearby cells | Ignore other cells while steering | Approach nearby cells |
+| Risk tolerance | Discount uncertain offers | No adjustment | Favour uncertain offers |
+
+Use **Inspect** to see the current action and all five levels. Under **Parameters → Behaviour**, each effect can be adjusted independently. Zero disables its influence without removing the inherited levels. A detected meal takes priority. Otherwise curiosity scales random turning, and sociability blends this wandering with steering relative to the nearest visible cell, including across world edges.
+
+In mutual mode the risk adjustment is the configured strength times (risk tolerance − 3) / 2, divided by one plus the number of completed observations for that trait in the current context. Familiar situations therefore reduce the effect. The counter compares the same trade with and without both risk adjustments. Automatic swaps ignore these scores. This is a heuristic for uncertainty, not a prediction of the probability of harm.
+
+The earlier experiment scripts disable the new effects to preserve their original baselines.
