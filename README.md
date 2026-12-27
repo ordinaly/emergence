@@ -10,7 +10,7 @@ Open [dist/index.html](dist/index.html) in a browser. No build or dependencies a
 
 Choose **Start with food only**, then **Add 5 organisms**. Use **Inspect** to follow one cell. Lower food growth to zero, watch its energy, then restore growth. The chart shows food and population over the last minute of simulated time.
 
-## Model · v0.9
+## Model · v0.10
 
 - [world.js](dist/world.js) runs 30 fixed steps per simulated second. The default is seed 47, 210 food particles and 18 organisms. Restart repeats that initial state.
 - Each organism has one cell. Cells wander or steer toward nearby food, gaining a base 16 per meal before regional modifiers. At 112 energy a cell divides, sharing its energy equally. At zero it dies.
@@ -121,3 +121,24 @@ Open **Analytics → Lineages**, or inspect a cell and choose **Trace family**. 
 - **Export ancestry CSV** writes one row per cell, including extinct lines, with ticks at 30 per second. Empty death fields indicate living cells. The in-memory archive grows with births until a restart or reload. The regular time-series CSV includes family and genetic diversity counts.
 
 Run `node experiments/lineage.js` for 30 paired seeds, with no manual additions. The script reads completed one-second samples, so its counts can differ by a tick from event boundaries. At 160 seconds dynamic worlds averaged 24.2 cells and 3.3 living families, compared with 24.87 cells and 5.27 families in stable worlds. These are descriptive comparisons of the combined environmental settings, not evidence of individual trait advantages.
+
+## Laboratory
+
+Choose **Laboratory** in the header. The lab pauses the displayed world while open. **Return to world** lets it resume alongside a running study. Keep the tab open. The lab runs locally in a browser worker pool using the same World as the interactive simulation. For local development, use an HTTP server as described above.
+
+Choose 1–500 consecutive seed pairs, 5–3,600 simulated seconds per run, and up to eight workers depending on reported device capacity. Each pair has two independent jobs. The run queue is bounded by worker count. Queue size does not determine parallelism. The current parameters are copied at launch. Matching seeds align initial conditions, but later random draws can diverge as behaviour changes.
+
+| Experiment | A | B |
+| --- | --- | --- |
+| Stable vs dynamic | Stable environment | Dynamic environment |
+| Memory off vs on | Zero decision influence | Configured influence with learning and mutual approval |
+| Exchange off vs on | No swaps | Configured trading policy |
+| Fresh vs transplanted | Random founders | Donor levels with equal founder count |
+
+Use fresh founders, copy the currently living cells or load a saved donor. The climate comparison can place the same donor population in both environments. The fresh comparison tests donor traits against new founders in the selected environment. For a held-out test, pick seeds that did not produce the donor. Repeating one donor across many environments measures how that donor behaves. Generalizing to evolved populations requires independently generated donors.
+
+**Population bank** stores one snapshot locally when storage is available. Download JSON to retain multiple donors. Only current speed, sight, curiosity, sociability and risk tolerance transfer. Each cell starts a new family with standard starting energy, randomized position, orientation and preference bias, and blank memory. In the lab, families count surviving starting lines, even when the donor cells were previously related. Snapshots are not resumable world saves.
+
+**Results** shows means over complete pairs. The difference is B minus A. Paired SE is the sample standard deviation of differences divided by the square root of the number of pairs. Extinction differences use percentage points. Stop terminates active workers. Finished runs remain individually available, including unpaired results. Download before launching another batch or reloading. CSV contains one row per finished world with final trait means. Study JSON includes the parameter plan, donor, trajectories and final populations by pair and arm. The bank imports population JSON only.
+
+Run `node experiments/transplant.js` to reproduce a held-out experiment. Thirty dynamic populations (seeds 1–30) ran for 160 seconds. Each surviving population seeded a stable trial of 160 seconds alongside equal-sized fresh controls (seeds 1001–1030). All donors survived. Transplants averaged 26.07 final cells versus 25.23 fresh, with paired difference +0.83 and SE 1.21. There were 16 higher, 13 lower and one tied result. This does not establish a consistent advantage.

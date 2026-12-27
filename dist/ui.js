@@ -114,6 +114,7 @@ ${o.latest?describe(o.latest):'No offers yet'}`:'Died of starvation.'):
  for(let j of [1,0]){g.beginPath();g.lineWidth=4;g.strokeStyle=j?'#8cf1c0':'#ffc06c';data.forEach((p,i)=>g.lineTo(540-(data.length-1-i)*540/61,146-142*p[j]/max));g.stroke()}
 }
 function frame(now){
+ if(!$("laboratory").hidden){last=now;requestAnimationFrame(frame);return}
  if(!paused&&!$('settings').open&&!$('log').open)acc+=Math.min(now-last,200)*.03*parseFloat($('speed').value)
  last=now
  while(acc>=1){w.step();acc--;if(w.tick%30===0){historyData.push([w.life.length,w.food.length]);if(historyData.length>61)historyData.shift()}}

@@ -1,0 +1,211 @@
+(()=>{
+const engine=trialEngine(World)
+const bankKey='emergence.v1.population'
+const designs={
+ climate:['Stable','Dynamic','Same founders and starting food. Only the climate mode differs.'],
+ memory:['No influence','Memory','Both record experience. Only B uses it to judge offers. Requires mutual approval and exchanges.'],
+ exchange:['No swaps','Swaps','A blocks all trades. B uses the current trading policy.'],
+ transplant:['Fresh','Transplant','Fresh and donor genes are tested at equal population size in the same environment.']
+}
+const measures={alive:'Final cells',minimum:'Lowest population',families:'Founder families',profiles:'Distinct genomes',births:'Births',deaths:'Deaths',swaps:'Swaps',extinct:'Extinction (%)'}
+let bank=null,volatile=false,study=null,backToStats=false
+const coreLimit=Math.min(8,Math.max(2,(navigator.hardwareConcurrency||4)-1))
+$('workerCount').value=Math.min(4,coreLimit)
+$('workerCount').max=coreLimit
+try{bank=engine.validate(JSON.parse(localStorage.getItem(bankKey)))}catch{}
+const message=text=>$('labMessage').textContent=text
+function bankInfo(){
+  $('bankNote').textContent=bank?bank.cells.length+' cells · Seed '+bank.seed+' · '+(bank.tick/30).toFixed(1)+' s'+(volatile?' · Session only':' · Saved in this browser'):'No saved population yet.'
+  $('savePop').disabled=!bank
+}
+function storePopulation(s){
+  bank=engine.validate(s)
+  try{localStorage.setItem(bankKey,JSON.stringify(bank));volatile=false}catch{volatile=true}
+  bankInfo()
+  if(!study?.running){$('sourcePop').value='saved';previewPlan()}
+}
+function download(name,data,type){
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([data],{type}))
+  a.download='emergence-'+name
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
+$('capture').onclick=()=>storePopulation(engine.snapshot(w))
+$('savePop').onclick=()=>download('population-'+bank.seed+'-'+bank.tick+'.json',JSON.stringify(bank),'application/json')
+$('openPop').onclick=()=>$('loadPop').click()
+$('loadPop').onchange=async e=>{
+  const file=e.target.files[0]
+  if(!file)return
+  try{
+    if(file.size>100000)throw Error('Population files must be under 100 KB.')
+    storePopulation(JSON.parse(await file.text()))
+  }catch(err){message('Import failed. '+err.message)}
+  e.target.value=''
+}
+function previewPlan(){
+  const mode=$('design').value,source=$('sourcePop')
+  source.options[0].disabled=mode==='transplant'
+  if(mode==='transplant'&&source.value==='fresh')source.value=bank?'saved':'current'
+  $('targetLabel').hidden=mode==='climate'
+  $('protocolNote').textContent=designs[mode][2]
+  const count=source.value==='fresh'?config.count:source.value==='current'?w.life.length:bank?.cells.length
+  $('labPlan').textContent=(2*Number($('replicates').value))+' runs · '+(count||0)+' founders each. Uses current Parameters. Main world pauses while this view is open.'
+  $('launch').disabled=!count||!!study?.running
+}
+$('labFields').oninput=previewPlan
+$('labFields').onchange=previewPlan
+$('openLab').onclick=()=>{
+  backToStats=!$('analytics').hidden
+  document.querySelector('main').hidden=$('analytics').hidden=document.querySelector('nav').hidden=true
+  $('laboratory').hidden=false
+  $('capture').disabled=!w.life.length
+  if(!study){$('firstSeed').value=config.seed;$('destination').value=config.dynamic?'dynamic':'stable'}
+  bankInfo()
+  previewPlan()
+  window.scrollTo(0,0)
+}
+$('leaveLab').onclick=()=>{
+  $('laboratory').hidden=true
+  document.querySelector('nav').hidden=false
+  document.querySelector('main').hidden=backToStats
+  $('analytics').hidden=!backToStats
+  last=performance.now()
+  window.scrollTo(0,0)
+}
+function buildPlan(){
+  const mode=$('design').value
+  const population=$('sourcePop').value==='fresh'?null:engine.validate($('sourcePop').value==='current'?engine.snapshot(w):bank)
+  const settings={...config,dynamic:$('destination').value==='dynamic'}
+  if(mode==='memory'&&(!w.exchangeEnabled||!settings.weight||!settings.learning||settings.policy!=='mutual'))
+    throw Error('Enable swaps, mutual approval, learning and memory influence before testing memory.')
+  return {version:'0.10',mode,config:settings,exchange:w.exchangeEnabled,population,
+    start:+$('firstSeed').value,pairs:+$('replicates').value,duration:+$('duration').value,
+    workers:Math.min(2*+$('replicates').value,+$('workerCount').value)}
+}
+const pretty=n=>n.toFixed(2)
+const signedLab=n=>(n>0?'+':'')+pretty(n)
+function results(){
+  const pairs=study.pairs.filter(p=>p[0]&&p[1])
+  const labels=designs[study.plan.mode]
+  $('saveCSV').disabled=$('saveJSON').disabled=!study.completed
+  if(!pairs.length){
+    $('trialGraph').innerHTML='<p>Charts appear after both runs of a seed finish.</p>'
+    $('summaryRows').replaceChildren()
+    $('deltaNote').textContent=''
+  }else{
+    const key=$('trajectory').value
+    const rows=pairs[0][0].series.map((r,i)=>({seconds:r.seconds,
+      a:pairs.reduce((s,p)=>s+p[0].series[i][key],0)/pairs.length,
+      b:pairs.reduce((s,p)=>s+p[1].series[i][key],0)/pairs.length}))
+    lines('trialGraph',rows,['a','b'],labels.slice(0,2))
+    $('summaryRows').innerHTML='<table><thead><tr><th>Mean · '+pairs.length+' pairs</th><th>'+labels[0]+'</th><th>'+labels[1]+'</th><th>B − A</th><th>Paired SE</th></tr></thead><tbody>'+
+      Object.entries(measures).map(([k,title])=>{
+        const s=engine.summarize(pairs,k),factor=k==='extinct'?100:1
+        return '<tr><td>'+title+'</td><td>'+pretty(s.a*factor)+'</td><td>'+pretty(s.b*factor)+'</td><td>'+signedLab(s.delta*factor)+'</td><td>'+(s.se==null?'—':pretty(s.se*factor))+'</td></tr>'
+      }).join('')+'</tbody></table>'
+    const stat=engine.summarize(pairs,key)
+    $('deltaNote').textContent=labels[1]+' finished higher in '+stat.more+' pairs, lower in '+stat.less+' and tied in '+stat.tied+' for this measure. SE is the standard error of paired differences. Only complete pairs enter summaries.'
+  }
+}
+$('trajectory').onchange=()=>{if(study)results()}
+function showRun(item,index){
+  const r=item.result,tr=document.createElement('tr')
+  for(const val of [r.seed,designs[study.plan.mode][r.arm],r.alive,r.minimum,r.families,r.profiles]){
+    const td=document.createElement('td')
+    td.textContent=val
+    tr.append(td)
+  }
+  const button=document.createElement('button')
+  button.textContent=r.alive?'Save':'Extinct'
+  button.disabled=!r.alive
+  button.onclick=()=>{
+    storePopulation(item.population)
+    message('Saved '+designs[study.plan.mode][r.arm]+' seed '+r.seed+' to the population bank.')
+  }
+  tr.insertCell().append(button)
+  $('runBody').append(tr)
+}
+function progress(){
+  $('labCount').textContent=study.completed+' / '+study.plan.pairs*2+' runs'
+  $('labProgress').value=study.completed
+}
+function finish(title,reason){
+  study.running=false
+  for(const worker of study.pool)worker.terminate()
+  study.pool=[]
+  if(study.url)URL.revokeObjectURL(study.url)
+  $('labFields').disabled=false
+  $('cancelRun').disabled=true
+  $('lanes').replaceChildren()
+  $('progressTitle').textContent=title
+  message(reason)
+  $('openLab').textContent='Laboratory'
+  previewPlan()
+  results()
+}
+function startBatch(plan){
+  const job=study={plan,running:true,pairs:Array.from({length:plan.pairs},()=>[null,null]),pool:[],next:0,completed:0}
+  $('progressTitle').textContent='Running · '+plan.workers+' workers'
+  $('openLab').textContent='Lab running'
+  $('labFields').disabled=$('launch').disabled=true
+  $('cancelRun').disabled=false
+  $('labProgress').max=plan.pairs*2
+  $('lanes').replaceChildren()
+  $('runList').innerHTML='<table><thead><tr><th>Seed</th><th>Arm</th><th>Final</th><th>Low</th><th>Families</th><th>Genomes</th><th>Bank</th></tr></thead><tbody id="runBody"></tbody></table>'
+  progress()
+  results()
+  const detail=designs[plan.mode].slice(0,2).join(' vs ')+' · '+plan.duration+' s · seeds '+plan.start+'–'+(plan.start+plan.pairs-1)
+  message(detail+' · You can return to the world while workers run.')
+  const fail=err=>{
+    if(job===study&&job.running)finish('Interrupted',err.message||'Worker failed. Serve the project over HTTP and try again.')
+  }
+  try{
+    if(location.protocol==='file:'){
+      job.url=URL.createObjectURL(new Blob([World.toString(),trialEngine.toString(),
+        'const engine=trialEngine(World);onmessage=({data:d})=>postMessage({output:engine.run(d.plan,d.seed,d.arm)})'],{type:'text/javascript'}))
+    }
+    for(let lane=0;lane<plan.workers;lane++){
+      const worker=new Worker(job.url||'lab-worker.js')
+      job.pool.push(worker)
+      const badge=document.createElement('span')
+      $('lanes').append(badge)
+      function dispatch(){
+        if(job.next>=plan.pairs*2){badge.textContent='Finished';return}
+        const index=job.next++,pair=Math.floor(index/2),seed=plan.start+pair,arm=index%2
+        const label='W'+(lane+1)+' · '+seed+' '+(arm?'B':'A')
+        badge.textContent=label
+        worker.onmessage=({data})=>{
+          if(job!==study||!job.running)return
+          if(data.error){fail({message:data.error});return}
+          if(!data.output){badge.textContent=label+' · '+data.seconds+'s';return}
+          job.pairs[pair][arm]=data.output
+          job.completed++
+          showRun(data.output,index)
+          progress()
+          if(job.completed===plan.pairs*2){finish('Complete',detail);return}
+          if(job.completed===1||job.completed%Math.max(2,Math.floor(plan.pairs/30))===0)results()
+          dispatch()
+        }
+        worker.postMessage({plan,seed,arm})
+      }
+      worker.onerror=fail
+      dispatch()
+    }
+  }catch(err){fail(err)}
+}
+$('protocol').onsubmit=e=>{
+  e.preventDefault()
+  if(study?.running)return
+  try{startBatch(buildPlan())}catch(err){message(err.message)}
+}
+$('cancelRun').onclick=()=>finish('Stopped','Finished runs are available below. Incomplete pairs are excluded from the comparison.')
+$('saveCSV').onclick=()=>{
+  const rows=study.pairs.flat().filter(Boolean).map(item=>item.result)
+  const content=[['condition',...Object.keys(rows[0])],...rows.map(r=>[designs[study.plan.mode][r.arm],...Object.values(r)])]
+  download('runs-'+study.plan.start+'.csv',content.map(line=>line.join(',')).join('\n')+'\n','text/csv')
+}
+$('saveJSON').onclick=()=>download('study-'+study.plan.start+'.json',JSON.stringify({plan:study.plan,pairs:study.pairs}),'application/json')
+$('trialGraph').innerHTML='<p>Choose an experiment and run it to compare matched populations over time.</p>'
+message('Runs execute locally. Keep this tab open. Starting another batch replaces these results.')
+})()

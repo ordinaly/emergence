@@ -23,9 +23,9 @@ dialog label{font:14px system-ui;color:#deeae6}dialog input[type=range]{margin:5
 #historyList div{padding:10px 0;border-bottom:1px solid #314143}
 @media(max-width:600px){header{flex-wrap:wrap;gap:9px}nav{flex-wrap:wrap}dialog article{padding:12px}dialog footer{padding:10px}}
 button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:12px}#market h2{font-size:15px}#weather{white-space:pre-line;color:#b9ded2}#climateSettings{margin-bottom:12px}#environment{color:var(--mint)}
-</style><link rel="stylesheet" href="analytics.css">
-<header><h1><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#8cf1c0" stroke-width="1.8"><circle cx="18" cy="18" r="15"/><ellipse cx="18" cy="18" rx="7" ry="15" transform="rotate(45 18 18)"/><circle cx="14" cy="22" r="3" fill="#8cf1c0"/><circle cx="23" cy="13" r="2"/></svg>Emergence <small>v0.9</small></h1>
-<nav><button id="viewStats">Analytics</button><button id="configure">☷ Parameters</button><button id="reset" title="Restart original world" aria-label="Restart original world">↺</button><select id="speed" aria-label="Simulation speed"><option>0.5×</option><option selected>1×</option><option>2×</option><option>5×</option></select><button id="pause">Ⅱ　Pause</button></nav></header>
+</style><link rel="stylesheet" href="analytics.css"><link rel="stylesheet" href="lab.css">
+<header><h1><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#8cf1c0" stroke-width="1.8"><circle cx="18" cy="18" r="15"/><ellipse cx="18" cy="18" rx="7" ry="15" transform="rotate(45 18 18)"/><circle cx="14" cy="22" r="3" fill="#8cf1c0"/><circle cx="23" cy="13" r="2"/></svg>Emergence <small>v0.10</small></h1>
+<nav><button id="openLab">Laboratory</button><button id="viewStats">Analytics</button><button id="configure">☷ Parameters</button><button id="reset" title="Restart original world" aria-label="Restart original world">↺</button><select id="speed" aria-label="Simulation speed"><option>0.5×</option><option selected>1×</option><option>2×</option><option>5×</option></select><button id="pause">Ⅱ　Pause</button></nav></header>
 <main><section><div class="field"><canvas id="pond" width="1800" height="1260" aria-label="Living ecosystem"></canvas></div>
 <footer class="row"><div class="tools"><button class="active">◎ Inspect</button><button>＋ Food</button><button>＋ Organism</button></div><span class="mono" id="clock"></span></footer><p id="hint">Select a cell to see its five traits and current behaviour.</p></section>
 <aside><article><div class="row"><h2>Population</h2><small id="status">● Live</small></div>
@@ -75,8 +75,53 @@ button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:1
  </div>
  </div><p class="endnote">Line charts and CSV sample once per simulated second. Trait and outcome summaries cover the run since restart. Live parameter changes and manual additions affect these observations. Associations alone cannot establish cause.</p>
 </div>
+<div id="laboratory" hidden>
+ <div class="row labTop"><div><small>Experimental evolution</small><h2>Laboratory</h2></div><button id="leaveLab">← Return to world</button></div>
+ <div class="labGrid">
+ <section>
+ <form id="protocol">
+ <fieldset id="labFields">
+ <label>Experiment<select id="design">
+ <option value="climate">Stable vs dynamic</option>
+ <option value="memory">Memory off vs on</option>
+ <option value="exchange">Exchange off vs on</option>
+ <option value="transplant">Fresh vs transplanted</option>
+ </select></label>
+ <p id="protocolNote"></p>
+ <label>Starting population<select id="sourcePop"><option value="fresh">Fresh founders</option><option value="current">Copy current population</option><option value="saved">Saved population</option></select></label>
+ <label id="targetLabel">Test environment<select id="destination"><option value="dynamic">Dynamic</option><option value="stable">Stable</option></select></label>
+ <div class="labInputs">
+ <label>First seed<input id="firstSeed" type="number" min="1" max="999999" required value="47"></label>
+ <label>Seed pairs<input id="replicates" type="number" min="1" max="500" required value="10"></label>
+ <label>Seconds / run<input id="duration" type="number" min="5" max="3600" required value="160"></label>
+ <label>Workers<input id="workerCount" type="number" min="1" max="8" required></label>
+ </div>
+ <p id="labPlan"></p>
+ </fieldset>
+ <div class="row labActions"><button class="active" id="launch">Run experiment</button><button type="button" id="cancelRun" disabled>Stop</button></div>
+ </form>
+ <article><h2>Population bank</h2><p id="bankNote"></p>
+ <button id="capture">Save current population</button>
+ <div class="row labActions"><button id="savePop">Download</button><button id="openPop">Load JSON</button></div>
+ <input type="file" accept=".json,application/json" id="loadPop" hidden>
+ <p>One local slot. Saving replaces the slot. Transplants copy the five current trait levels into new founders. Energy, positions, ancestry and memory reset.</p></article>
+ </section>
+ <div class="labResults">
+ <section>
+ <div class="row"><h2 id="progressTitle">Ready</h2><span class="mono" id="labCount"></span></div>
+ <progress id="labProgress" value="0" max="1"></progress>
+ <div id="lanes"></div><p id="labMessage" role="status"></p>
+ </section>
+ <section><div class="row"><h2>Mean trajectories</h2><select id="trajectory" aria-label="Trajectory measure"><option value="alive">Living cells</option><option value="families">Founder families</option><option value="profiles">Distinct genomes</option></select></div>
+ <div id="trialGraph"></div><div id="summaryRows"></div>
+ <p id="deltaNote"></p></section>
+ <section><div class="row"><h2>Individual runs</h2><div class="row labActions"><button id="saveCSV" disabled>CSV ↓</button><button id="saveJSON" disabled>Study JSON ↓</button></div></div>
+ <p>Save a surviving population from any completed run to the bank for a new experiment.</p>
+ <div id="runList"></div></section>
+ </div></div>
+</div>
 <dialog id="settings"><header><h2>Parameters</h2><button id="closeSettings" aria-label="Cancel changes">✕</button></header>
 <article><label class="row">Environment<select id="environment"><option value="dynamic">Dynamic</option><option value="stable">Stable · v0.7</option></select></label><br><div id="tabs"></div><div id="controls"></div><p id="note"></p></article>
 <footer><button id="defaults">Defaults</button><button id="apply">Apply live</button><button class="active" id="restart">Apply &amp; restart</button></footer></dialog>
 <dialog id="log"><header><h2 id="logTitle">Trade decisions</h2><button id="closeLog">Close</button></header><article><p id="logHelp">Each score measures how much closer the new trait gets to the cell’s ideal, weighted by its value per level, minus the fee, plus memory and risk adjustments. Both scores must exceed the minimum in mutual mode. Only completed swaps cost energy. Context flags compare the outcome with general memory alone.</p><div id="historyList"></div></article></dialog>
-<script src="world.js"></script><script src="lineage.js"></script><script src="metrics.js"></script><script src="ui.js"></script><script src="analytics.js"></script><script src="families.js"></script><script src="settings.js"></script></html>
+<script src="world.js"></script><script src="lineage.js"></script><script src="metrics.js"></script><script src="ui.js"></script><script src="analytics.js"></script><script src="families.js"></script><script src="settings.js"></script><script src="trials.js"></script><script src="lab.js"></script></html>

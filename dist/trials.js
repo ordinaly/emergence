@@ -1,0 +1,69 @@
+// This module has no DOM dependencies. Browser workers and Node share the same runs.
+function trialEngine(World){
+  const keys=['speed','sight','curiosity','sociability','riskTolerance']
+  function snapshot(w){
+    return {format:'emergence-population-1',seed:w.p.seed,tick:w.tick,
+      cells:w.life.map(o=>keys.map(k=>o.genes[k]))}
+  }
+  function validate(s){
+    if(s?.format!=='emergence-population-1'||!Array.isArray(s.cells)||!s.cells.length||s.cells.length>250||
+      !s.cells.every(row=>Array.isArray(row)&&row.length===5&&row.every(v=>Number.isInteger(v)&&v>=1&&v<=5))||
+      ![s.seed,s.tick].every(v=>Number.isSafeInteger(v)&&v>=0))throw Error('Choose a nonempty Emergence population JSON with 1–250 cells.')
+    return {format:s.format,seed:s.seed,tick:s.tick,cells:s.cells.map(r=>r.slice())}
+  }
+  class LabWorld extends World{
+    add(x,y,energy,gen,parent){
+      const size=this.life.length
+      super.add(x,y,energy,gen,parent)
+      if(size!==this.life.length){
+        const o=this.life.at(-1)
+        o.family=parent?.family??o.id
+      }
+    }
+  }
+  function prepare(plan,seed,arm){
+    const p={...plan.config}
+    let exchange=plan.exchange
+    if(plan.mode==='climate')p.dynamic=arm===1
+    if(plan.mode==='memory')p.weight=arm?p.weight:0
+    if(plan.mode==='exchange')exchange=arm===1
+    const donor=plan.population
+    const w=new LabWorld(seed,donor?donor.cells.length:p.count,p)
+    w.exchangeEnabled=exchange
+    if(donor&&(plan.mode!=='transplant'||arm===1)){
+      w.life.forEach((o,i)=>keys.forEach((k,j)=>o.genes[k]=donor.cells[i][j]))
+    }
+    return w
+  }
+  function measure(w){
+    return {seconds:w.tick/30,alive:w.life.length,
+      families:new Set(w.life.map(o=>o.family)).size,
+      profiles:new Set(w.life.map(o=>keys.map(k=>o.genes[k]).join(''))).size}
+  }
+  function run(plan,seed,arm,progress=()=>{}){
+    const w=prepare(plan,seed,arm),series=[measure(w)]
+    const stride=Math.ceil(plan.duration/100)
+    for(let sec=1;sec<=plan.duration;sec++){
+      for(let t=0;t<30;t++)w.step()
+      if(sec%stride===0||sec===plan.duration)series.push(measure(w))
+      if(sec%20===0)progress(sec)
+    }
+    const result={seed,arm,...series.at(-1),minimum:w.minimum,births:w.births,
+      deaths:w.deaths,meals:w.meals,swaps:w.trades,extinct:Number(!w.life.length)}
+    for(const key of keys)result[key]=w.life.length?w.life.reduce((s,o)=>s+o.genes[key],0)/w.life.length:null
+    return {result,series,population:snapshot(w)}
+  }
+  function summarize(pairs,key){
+    const n=pairs.length
+    if(!n)return null
+    const a=pairs.map(p=>p[0].result[key]),b=pairs.map(p=>p[1].result[key])
+    const diff=b.map((v,i)=>v-a[i])
+    const mean=vs=>vs.reduce((s,v)=>s+v,0)/n
+    const delta=mean(diff)
+    return {a:mean(a),b:mean(b),delta,more:diff.filter(d=>d>0).length,
+      less:diff.filter(d=>d<0).length,tied:diff.filter(d=>d===0).length,
+      se:n>1?Math.sqrt(diff.reduce((s,v)=>s+(v-delta)**2,0)/(n*(n-1))):null}
+  }
+  return {snapshot,validate,prepare,run,summarize}
+}
+if(typeof module!=='undefined')module.exports=trialEngine(require('./world.js'))
