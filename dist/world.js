@@ -1,6 +1,8 @@
 class World {
  static behaviour = ['curiosity','sociability','riskTolerance']
  static defaults = {
+   dynamic:false,year:80,seasonality:65,drift:6,contrast:35,
+   regime:30,volatility:35,droughtEvery:45,droughtLength:12,droughtRadius:175,
    curiosityEffect:75,socialEffect:60,riskEffect:2,
    contextWeight:75,contextRadius:85,tradeMutation:35,triggerGap:0,
    horizon:3,learning:0.5,weight:5,
@@ -17,6 +19,15 @@ class World {
  this.rejected=0
  this.preferenceSeed=seed^0x6315
  this.seed=seed; this.food=[]; this.life=[]; this.tick=this.births=this.deaths=this.id=this.meals=0; this.rate=this.p.rate;this.credit=0
+ this.climateSeed=seed^0x91be2
+ this.stormSeed=seed^0x32ba7
+ this.regionSeed=seed^0x79aed
+ this.weather=1
+ this.drought=null
+ this.droughts=0
+ this.lostFood=0
+ this.grown=0
+ this.lastGrowth=0
  this.tradeSeed=seed
  this.mutationSeed=seed^0xa7b95
  this.mutations=[]
@@ -30,16 +41,64 @@ class World {
  this.changed=0
  this.recent=[]
  this.patches=Array.from({length:this.p.patches},()=>[this.rand()*1000,this.rand()*700])
+ this.climate()
  for(let i=0;i<this.p.food;i++)this.grow()
  for(let i=0;i<count;i++)this.add()
+ this.minimum=this.life.length
+ this.minimumTick=0
  }
  rand(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296}
+ envRandom(stream){
+   this[stream]=(Math.imul(this[stream],1664525)+1013904223)>>>0
+   return this[stream]/4294967296
+ }
+ climate(){
+   const p=this.p,t=this.tick/30
+   const phase=t/p.year%1
+   this.season=p.dynamic?['Spring','Summer','Autumn','Winter'][Math.floor(phase*4)]:'Stable'
+   this.volatile=!!(p.dynamic&&p.volatility&&Math.floor(t/p.regime)%2)
+   if(!this.volatile)this.weather=1
+   else if(this.tick%150===0||this.tick%(30*p.regime)===0)
+     this.weather=1+p.volatility/100*(2*this.envRandom('climateSeed')-1)
+   this.growthRate=this.rate*(p.dynamic?1+p.seasonality/100*Math.sin(phase*2*Math.PI):1)*this.weather
+   if(!p.dynamic)return
+   if(this.tick&&p.drift)for(let i=0;i<this.patches.length;i++){
+     const a=i*2.39996+this.p.seed
+     const point=this.patches[i]
+     point[0]=(point[0]+Math.cos(a)*p.drift/30+1000)%1000
+     point[1]=(point[1]+Math.sin(a)*p.drift/30+700)%700
+   }
+   if(this.drought&&this.tick>=this.drought.end)this.drought=null
+   if(this.tick&&p.droughtEvery&&p.droughtLength&&this.tick%(30*p.droughtEvery)===0){
+     const [x,y]=this.patches[Math.floor(this.envRandom('stormSeed')*this.patches.length)]
+     this.drought={x,y,r:p.droughtRadius,end:this.tick+30*p.droughtLength}
+     this.droughts++
+     const previous=this.food.length
+     this.food=this.food.filter(f=>!this.inDrought(f.x,f.y))
+     this.lostFood+=previous-this.food.length
+   }
+ }
+ inDrought(x,y){
+   const d=this.drought
+   if(!d)return false
+   const dx=Math.abs(d.x-x),dy=Math.abs(d.y-y)
+   return Math.min(dx,1000-dx)**2+Math.min(dy,700-dy)**2<=d.r*d.r
+ }
+ mealValue(x){
+   return this.p.meal*(1+(this.p.dynamic?(x<500?-1:1)*this.p.contrast/100:0))
+ }
  grow(x,y){
  if(this.food.length>=550)return
+ const natural=x==null&&this.tick>0
  if(x==null){let [a,b]=this.patches[Math.floor(this.rand()*this.p.patches)]
  if(this.rand()<this.p.cluster/100){x=a+(this.rand()+this.rand()-1)*100;y=b+(this.rand()+this.rand()-1)*90}
  else{x=this.rand()*1000;y=this.rand()*700}}
- this.food.push({x:(x+1000)%1000,y:(y+700)%700,r:1.8+this.rand()*2})
+ x=(x+1000)%1000
+ y=(y+700)%700
+ if(natural&&this.p.dynamic&&x>=500&&this.envRandom('regionSeed')<this.p.contrast/100)x-=500
+ if(this.inDrought(x,y))return
+ this.food.push({x,y,r:1.8+this.rand()*2})
+ if(natural)this.grown++
  }
  add(x=this.rand()*1000,y=this.rand()*700,energy=this.p.energy,gen=1,parent=null){
  if(this.life.length>=250)return
@@ -245,7 +304,8 @@ class World {
  step(){
  const p=this.p
  this.tick++
- this.credit+=this.rate
+ this.climate()
+ this.credit+=this.growthRate
  while(this.credit>=30){this.grow();this.credit-=30}
  for(let i=this.life.length-1;i>=0;i--){
  let o=this.life[i],c=o.cells[0],best=Math.max(p.reach,(30+8*o.genes.sight)*p.vision/100)**2,target=-1,angle
@@ -256,7 +316,8 @@ class World {
  if(d<best){best=d;target=j;angle=Math.atan2(dy,dx)}
  }
  c.flash=Math.max(0,c.flash-.05)
- if(best<p.reach**2){o.action="Feeding";this.food.splice(target,1);c.energy+=p.meal;this.meals++;c.flash=1}
+ const meal=best<p.reach**2?this.mealValue(this.food[target].x):0
+ if(meal){o.action="Feeding";this.food.splice(target,1);c.energy+=meal;this.meals++;c.flash=1}
  else if(target>=0){o.action="Seeking food";c.a+=Math.max(-p.turn/100,Math.min(p.turn/100,Math.atan2(Math.sin(angle-c.a),Math.cos(angle-c.a))))
  }else this.roam(o)
  const speed=(.49+.15*o.genes.speed)*p.pace/100
@@ -265,14 +326,15 @@ class World {
  const cost=(p.basal+p.moveCost*o.genes.speed**2+p.eyeCost*o.genes.sight)/1000
  c.energy=Math.min(Math.max(120,p.split),c.energy-cost)
  // Gross foraging return, excluding transfers to offspring and the separately priced fee.
- this.observe(o,(best<p.reach**2?p.meal:0)-cost)
+ this.observe(o,meal-cost)
  const divides=c.energy>=p.split&&this.life.length<250
  this.metrics?.exposure(o,best<p.reach**2,divides,c.energy<=0)
  if(divides){c.energy/=2;this.add(c.x,c.y,c.energy,o.gen+1,o);this.life.at(-1).cells[0].a=c.a+Math.PI;this.births++}
  if(c.energy<=0){this.life.splice(i,1);this.deaths++}
  }
  if(this.exchangeEnabled&&this.tick%3===0)this.trade()
- if(this.tick%30===0)this.metrics?.record(this)
+ if(this.life.length<this.minimum){this.minimum=this.life.length;this.minimumTick=this.tick}
+ if(this.tick%30===0){this.lastGrowth=this.grown;this.grown=0;this.metrics?.record(this)}
  }
 }
 if(typeof module!=='undefined')module.exports=World

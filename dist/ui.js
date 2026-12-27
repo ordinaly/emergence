@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id),canvas=$('pond'),ctx=canvas.getContext('2d'),g=$('graph').getContext('2d')
 ctx.scale(1.8,1.8)
 let w,selected,historyData,paused=false,mode=0,acc=0,last=performance.now()
-let config={...World.defaults}
+let config={...World.defaults,dynamic:true}
 function start(n){
  w=new World(config.seed,n,config)
  w.metrics=new Metrics(w)
@@ -31,12 +31,41 @@ canvas.onpointerdown=e=>{
 }
 function dot(x,y,r,color){ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=color;ctx.fill()}
 function glow(x,y,r,color){let a=ctx.createRadialGradient(x,y,0,x,y,r);a.addColorStop(0,color);a.addColorStop(1,'transparent');dot(x,y,r,a)}
+function drawClimate(){
+ const d=w.drought
+ $('weather').textContent=config.dynamic?
+   w.season+' · '+(w.volatile?'Volatile':'Calm')+' · '+w.growthRate.toFixed(1)+' food/s target'+
+   '\nWest '+w.mealValue(0).toFixed(1)+' · East '+w.mealValue(999).toFixed(1)+' energy/meal'+
+   (d?'\nDrought · '+Math.ceil((d.end-w.tick)/30)+'s remaining':config.droughtEvery&&config.droughtLength?'\nNext drought in '+Math.ceil(config.droughtEvery-(w.tick/30)%config.droughtEvery)+'s':''):
+   'Stable · '+w.rate+' food/s target'
+ if(!config.dynamic)return
+ ctx.save()
+ if(config.contrast){
+   ctx.fillStyle='#59ceb80b';ctx.fillRect(0,0,500,700)
+   ctx.fillStyle='#8794ff10';ctx.fillRect(500,0,500,700)
+   ctx.setLineDash([5,8]);ctx.strokeStyle='#adcce83d';ctx.beginPath();ctx.moveTo(500,0);ctx.lineTo(500,700);ctx.stroke()
+   ctx.setLineDash([]);ctx.font='15px system-ui';ctx.fillStyle='#b8decf'
+   ctx.fillText('WEST  ·  Smaller meals',18,29);ctx.fillText('EAST  ·  Richer meals',815,29)
+ }
+ for(const [x,y] of w.patches){
+   if(!config.cluster)break
+   glow(x,y,85,'#6ef5b820')
+   ctx.strokeStyle='#94ffcf55';ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.stroke()
+ }
+ if(d)for(const x of [d.x-1000,d.x,d.x+1000])for(const y of [d.y-700,d.y,d.y+700]){
+   dot(x,y,d.r,'#f0804933')
+   ctx.strokeStyle='#ffa26d99';ctx.stroke()
+ }
+ ctx.restore()
+}
 function draw(){
  ctx.clearRect(0,0,1000,700)
+ drawClimate()
  let t=w.tick/30
  for(let i=0;i<1100;i++)dot((i*323.94+5*Math.sin(i+t*.4))%1000,(i*i*13.56+5*Math.cos(i+t*.4))%700,.35+i%4*.21,'#acf3df35')
  for(let f of w.food){
- glow(f.x,f.y,14,'#49fb9866');dot(f.x,f.y,f.r,'#5adfa1');dot(f.x-.6,f.y-.8,f.r*.54,'#b3ffcb')
+ const size=config.dynamic&&config.contrast?f.r*(f.x<500?.84:1.25):f.r
+ glow(f.x,f.y,14,'#49fb9866');dot(f.x,f.y,size,'#5adfa1');dot(f.x-.6,f.y-.8,size*.54,'#b3ffcb')
  }
  for(let o of w.life){
  let c=o.cells[0],k=.8+c.energy/290
@@ -77,7 +106,7 @@ Blended · Speed ${signed(w.recall(o,'speed',w.context(o)))} · Sight ${signed(w
 ${o.mutationCount} trade mutations
 ${o.trial?'Observing '+o.trial.key+' · '+((o.trial.end-w.tick)/30).toFixed(1)+'s left':o.lesson?lessonText(o.lesson):'No experience yet'}
 ${o.latest?describe(o.latest):'No offers yet'}`:'Died of starvation.'):
-   `Meals add ${config.meal} energy. Cells divide at ${config.split}. Inspect a cell to compare its traits with its current preferences. Purple rings mark swaps. Pink rings mark mutations.`
+   `${config.dynamic?'Green rings mark patch centres. Orange marks drought.':'Meals add '+config.meal+' energy.'} Cells divide at ${config.split}. Inspect a cell to compare its traits with its current preferences. Purple rings mark swaps. Pink rings mark mutations.`
  let data=historyData.concat([[w.life.length,w.food.length]]),max=Math.ceil(Math.max(1,...data.flat())/25)*25
  $('scale').textContent='0 – '+max
  g.clearRect(0,0,540,150);g.fillStyle='#263639';for(let i of [4,75,146])g.fillRect(0,i,540,2)

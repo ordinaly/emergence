@@ -1,4 +1,15 @@
 const groups = {
+  Climate: ['Dynamic mode only. Seasons shift food growth around the base rate. Patch centres drift. Regional contrast redirects a share of eastern growth west and makes eastern meals richer. Switching modes requires a restart.',
+    ['year','Year length (s)',20,300],
+    ['seasonality','Seasonal amplitude (%)',0,100],
+    ['drift','Patch speed (units/s)',0,25],
+    ['contrast','Regional contrast (%)',0,75]],
+  Events: ['Dynamic mode only. Calm and volatile intervals alternate. Volatile growth varies every five seconds. Droughts remove and block food locally. Set interval to 0 to stop future droughts. A new drought replaces any active one.',
+    ['regime','Interval per weather regime (s)',5,180,5],
+    ['volatility','Growth fluctuation (%)',0,100],
+    ['droughtEvery','Drought interval (s)',0,180],
+    ['droughtLength','Drought duration (s)',0,60],
+    ['droughtRadius','Drought radius',40,300]],
   Value: ['Cells have individual preferences. Hunger raises ideal sight and lowers ideal speed. A score must be strictly above the minimum to accept.',
     ['variation','Personal preference strength',0,4,.1],
     ['urgency','Hunger influence',0,4,.1],
@@ -58,13 +69,14 @@ function describe(e,full=false){
 ${e.automatic?'Automatic': 'Min > '+e.margin+' · '+(e.left>e.margin?'yes':'no')+' / '+(e.right>e.margin?'yes':'no')}${e.contextual?'\nContext changed the decision':''}${e.mutations.length?'\n'+e.mutations.map(mutationText).join('\n'):''}${full?'\n#'+e.a+' · '+contextText(e.ctxA)+'\n#'+e.b+' · '+contextText(e.ctxB):''}`
 }
 function checkChanges(){
-  const restart=groups.World.slice(1).some(([k])=>draft[k]!==config[k])
+  const restart=draft.dynamic!==config.dynamic||groups.World.slice(1).some(([k])=>draft[k]!==config[k])
   const invalid=$('controls').querySelector(':invalid')
   $('apply').disabled=restart||!!invalid
   $('restart').disabled=!!invalid
   $('note').textContent=invalid?'Enter a valid value within the indicated range.':restart?'Initial conditions changed. Restart to apply.':'Apply live keeps the population. Restart begins a fresh run.'
 }
 function renderControls(){
+  $('environment').value=draft.dynamic?'dynamic':'stable'
   $('tabs').replaceChildren()
   for(const name in groups){
     const button=document.createElement('button')
@@ -94,8 +106,10 @@ function renderControls(){
   checkChanges()
 }
 $('configure').onclick=()=>{draft={...config};renderControls();dialog.showModal()}
+$('climateSettings').onclick=()=>{active='Climate';$('configure').onclick()}
+$('environment').onchange=()=>{draft.dynamic=$('environment').value==='dynamic';checkChanges()}
 $('closeSettings').onclick=()=>dialog.close()
-$('defaults').onclick=()=>{draft={...World.defaults};renderControls()}
+$('defaults').onclick=()=>{draft={...World.defaults,dynamic:true};renderControls()}
 $('restart').onclick=()=>{config=draft;start(config.count);dialog.close()}
 $('apply').onclick=()=>{
   config=draft

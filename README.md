@@ -10,10 +10,10 @@ Open [dist/index.html](dist/index.html) in a browser. No build or dependencies a
 
 Choose **Start with food only**, then **Add 5 organisms**. Use **Inspect** to follow one cell. Lower food growth to zero, watch its energy, then restore growth. The chart shows food and population over the last minute of simulated time.
 
-## Model · v0.7
+## Model · v0.8
 
 - [world.js](dist/world.js) runs 30 fixed steps per simulated second. The default is seed 47, 210 food particles and 18 organisms. Restart repeats that initial state.
-- Each organism has one cell. Cells wander or steer toward nearby food, gaining 16 per meal. At 112 energy a cell divides, sharing its energy equally. At zero it dies.
+- Each organism has one cell. Cells wander or steer toward nearby food, gaining a base 16 per meal before regional modifiers. At 112 energy a cell divides, sharing its energy equally. At zero it dies.
 - The world holds up to 550 food particles and 250 organisms. Division requires no partner. Multicellularity is future work.
 - [ui.js](dist/ui.js) handles browser controls, the Canvas renderer and the population chart. The files in dist are the editable source.
 
@@ -44,7 +44,7 @@ A cell receives a fixed, seeded preference bias between −1 and 1 at birth. Thi
 
 ## Experiments
 
-[Parameters](dist/settings.js) groups 38 numeric settings under Value, Memory, Behaviour, Context, Genetics, Exchange, Food, Movement, Energy and World. The simulation pauses while a dialog is open. Apply live preserves existing cells and pending cooldowns. World changes require Apply & restart. Restart uses the current settings. Reloading the page restores defaults.
+[Parameters](dist/settings.js) groups 47 numeric settings under Climate, Events, Value, Memory, Behaviour, Context, Genetics, Exchange, Food, Movement, Energy and World. The simulation pauses while a dialog is open. Apply live preserves existing cells and pending cooldowns. World changes require Apply & restart. Restart uses the current settings. Reloading the page restores defaults.
 
 To isolate the effect of preferences, keep the seed fixed, restart with mutual approval, then repeat with personal preference strength, memory influence, risk adjustment and hunger influence both set to zero. With identical ideals and nonnegative fees and thresholds, no reciprocal single-trait swap can improve both scores above the threshold. Automatic mode provides a separate comparison.
 
@@ -97,3 +97,15 @@ Choose **Analytics** to switch views while the run continues. Pause to study one
 - **Behavioural diversity** counts distinct combinations of curiosity, sociability and risk tolerance among living cells. These are inherited profiles, not observed personality types.
 
 Run `node experiments/analytics.js` to pool outcomes across 30 default worlds (seeds 1–30, 120 simulated seconds each). Rates are observational and can reflect correlated genes, family history, lifespan and local resources.
+
+
+## Dynamic environments
+
+The browser starts in Dynamic mode. Choose **Climate settings → Environment → Stable · v0.7 → Apply & restart** for a baseline with the same starting seed. The Node constructor keeps stable mode by default for prior experiments. Use `new World(47,18,{dynamic:true})` for the browser defaults.
+
+- A year lasts 80 simulated seconds. The growth target follows a sine wave around the base rate with 65% amplitude. Calm and volatile periods alternate every 30 seconds. Volatile periods add a seeded fluctuation of up to 35% every five seconds.
+- Patch centres drift at six units per second. Existing food stays put. New eastern food attempts have a 35% chance of moving west. Western meals yield 10.4 energy and eastern meals yield 21.6 by default. This combined treatment changes the overall energy supply.
+- A drought centred on a seeded patch every 45 seconds clears food within 175 units and blocks new food there for 12 seconds, including manual additions. Droughts wrap across edges. A new event replaces any active one.
+- Under **Analytics**, orange bands mark droughts. Food supply compares the current target with successful natural growth in the previous second. Regional distribution switches between food and living cells. The population low includes the starting population and every completed tick, even between chart samples.
+
+Run `node experiments/climate.js` for 30 paired seeds over 160 simulated seconds. The mean minimum population was 4.7 in dynamic worlds and 17.47 under stable conditions. Mean final populations were 24.2 and 24.87 respectively. All 60 worlds retained living cells. These comparisons measure the combined settings. Change one parameter at a time to investigate individual mechanisms.

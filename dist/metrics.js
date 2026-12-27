@@ -62,7 +62,12 @@ class Metrics{
   }
   snapshot(w){
     const {genes,profiles}=census(w)
-    const row={seconds:w.tick/30,alive:w.life.length,food:w.food.length,profiles,
+    const westCells=w.life.filter(o=>o.cells[0].x<500).length
+    const westFood=w.food.filter(f=>f.x<500).length
+    const row={minimum:w.minimum,minimumSeconds:w.minimumTick/30,season:w.season,volatile:Number(w.volatile),target:w.growthRate,grown:w.lastGrowth,
+      drought:Number(!!w.drought),droughts:w.droughts,lostFood:w.lostFood,
+      westCells,eastCells:w.life.length-westCells,westFood,eastFood:w.food.length-westFood,
+      seconds:w.tick/30,alive:w.life.length,food:w.food.length,profiles,
       births:w.births,deaths:w.deaths,meals:w.meals,trades:w.trades,declined:w.rejected,
       mutations:w.mutationCount,memoryChanges:w.changed,contextChanges:w.contextChanges,
       riskChanges:w.riskChanges,...proximity(w.life)}

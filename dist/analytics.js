@@ -17,6 +17,13 @@ function lines(id,rows,keys,labels){
   const fmt=n=>Number(n.toFixed(2))
   const time=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0')
   let svg='<svg role="img" aria-label="'+labels.join(' and ')+' over time" viewBox="0 0 536 206" font-family="monospace" font-size="13" fill="#a9bdb9">'
+  // Orange bands share a time axis on all plots.
+  for(let i=0;i<rows.length;i++){
+    if(!rows[i].drought)continue
+    const end=i
+    while(i+1<rows.length&&rows[i+1].drought)i++
+    svg+='<rect x="'+x(end)+'" y="18" width="'+Math.max(1,x(Math.min(rows.length-1,i+1))-x(end))+'" height="148" fill="#ef8b452a"/>'
+  }
   for(let j=0;j<=4;j++){
     const v=max*j/4
     svg+='<path stroke="#283c40" d="M44 '+y(v)+'h470"/><text text-anchor="end" x="38" y="'+(y(v)+4)+'">'+fmt(v)+'</text>'
@@ -46,7 +53,12 @@ function renderAnalytics(){
     [['memoryChanges','contextChanges','riskChanges'],['Memory','Context','Risk']]
   ][$('series').selectedIndex]
   lines('eco',rows,keys,labels)
-  $('ecoNote').textContent=$('series').selectedIndex===0?'Living cells and available food pieces at each sample.':$('series').selectedIndex===3?'Cumulative decisions changed vs no memory, general memory only or neutral risk. Counts can overlap.':'Cumulative counts since the last restart.'
+  $('ecoNote').textContent=$('series').selectedIndex===0?`Run low · ${r.minimum} cells at ${r.minimumSeconds.toFixed(1)} s. Food counts available pieces.`:$('series').selectedIndex===3?'Cumulative decisions changed vs no memory, general memory only or neutral risk. Counts can overlap.':'Cumulative counts since the last restart.'
+  lines('supply',rows,['target','grown'],['Target / s','Grown / s'])
+  $('weatherNote').textContent=r.season+' · '+(r.volatile?'Volatile':'Calm')+' · '+r.droughts+' droughts · '+r.lostFood+' food removed. Orange bands show droughts. Growth counts new natural food in the preceding second.'
+  const regional=$('regional').selectedIndex?'Food':'Cells'
+  lines('regions',rows,['west'+regional,'east'+regional],['West','East'])
+  $('regionNote').textContent='Energy per meal · West '+w.mealValue(0).toFixed(1)+' · East '+w.mealValue(999).toFixed(1)+'. '+(config.dynamic?config.contrast+'% of new eastern food attempts shift west.':'Stable mode has no regional preference.')
   lines('clusters',rows,['pairs','expected'],['Nearby pairs','Random expectation'])
   $('groupNote').textContent=r.groups+' groups · largest group '+r.largest+' cells. Cells within 35 units link into groups. The comparison assumes independent uniform positions. Food patches and recent divisions can also cause clustering.'
   lines('diversity',rows,['profiles','alive'],['Distinct profiles','Cells'])
