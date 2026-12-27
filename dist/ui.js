@@ -4,11 +4,13 @@ let w,selected,historyData,paused=false,mode=0,acc=0,last=performance.now()
 let config={...World.defaults}
 function start(n){
  w=new World(config.seed,n,config)
+ w.metrics=new Metrics(w)
  w.exchangeEnabled=$('exchange').checked
  selected=null;historyData=[[n,config.food]];acc=0
  $('rate').value=config.rate;$('rate').oninput()
  $('policy').value=config.policy
  choose(n?0:2)
+ if(!$("analytics").hidden)renderAnalytics()
 }
 $('rate').oninput=()=>{$('rateText').textContent=(config.rate=w.rate=w.p.rate=+$('rate').value)+' / s'}
 $('exchange').onchange=()=>{w.exchangeEnabled=$('exchange').checked}
@@ -85,6 +87,8 @@ function frame(now){
  if(!paused&&!$('settings').open&&!$('log').open)acc+=Math.min(now-last,200)*.03*parseFloat($('speed').value)
  last=now
  while(acc>=1){w.step();acc--;if(w.tick%30===0){historyData.push([w.life.length,w.food.length]);if(historyData.length>61)historyData.shift()}}
- draw();requestAnimationFrame(frame)
+ if($("analytics").hidden)draw()
+ else if(lastSample!==w.metrics.rows.at(-1))renderAnalytics()
+ requestAnimationFrame(frame)
 }
 

@@ -10,7 +10,7 @@ Open [dist/index.html](dist/index.html) in a browser. No build or dependencies a
 
 Choose **Start with food only**, then **Add 5 organisms**. Use **Inspect** to follow one cell. Lower food growth to zero, watch its energy, then restore growth. The chart shows food and population over the last minute of simulated time.
 
-## Model · v0.6
+## Model · v0.7
 
 - [world.js](dist/world.js) runs 30 fixed steps per simulated second. The default is seed 47, 210 food particles and 18 organisms. Restart repeats that initial state.
 - Each organism has one cell. Cells wander or steer toward nearby food, gaining 16 per meal. At 112 energy a cell divides, sharing its energy equally. At zero it dies.
@@ -85,3 +85,15 @@ Use **Inspect** to see the current action and all five levels. Under **Parameter
 In mutual mode the risk adjustment is the configured strength times (risk tolerance − 3) / 2, divided by one plus the number of completed observations for that trait in the current context. Familiar situations therefore reduce the effect. The counter compares the same trade with and without both risk adjustments. Automatic swaps ignore these scores. This is a heuristic for uncertainty, not a prediction of the probability of harm.
 
 The earlier experiment scripts disable the new effects to preserve their original baselines.
+
+## Live analytics
+
+Choose **Analytics** to switch views while the run continues. Pause to study one moment. Restart clears the measurements. The time selector only changes the line charts. Export CSV downloads the last 30 simulated minutes of one-second samples, including cumulative events, proximity statistics and counts at every living trait level. An open session keeps the data in memory.
+
+- **Ecosystem** compares population and food or cumulative counts of births, deaths, exchanges and decision changes.
+- **Spatial clustering** links pairs at most 35 units apart across wraparound edges. A group is a connected component with at least two members. The reference is the expected number of nearby pairs for uniformly and independently scattered cells at the same population size. Shared food sources and recent divisions can inflate proximity.
+- **Trait frequencies** compares current levels with levels at birth. **Across generations** shows birth cohorts by lineage depth. Generation 1 includes manual additions. A dividing parent retains its generation and the new cell advances one level.
+- **Outcomes by trait** divides total events by cell-minutes spent at that level across the run. Each exchange counts once per participant at their pre-trade level. Divisions count for the parent. Missing exposure displays a dash. Hover to see raw counts.
+- **Behavioural diversity** counts distinct combinations of curiosity, sociability and risk tolerance among living cells. These are inherited profiles, not observed personality types.
+
+Run `node experiments/analytics.js` to pool outcomes across 30 default worlds (seeds 1–30, 120 simulated seconds each). Rates are observational and can reflect correlated genes, family history, lifespan and local resources.

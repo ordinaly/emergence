@@ -1,0 +1,30 @@
+[hidden]{display:none!important}
+#analytics{max-width:1480px;margin:auto;padding:24px 3% 45px;font-variant-numeric:tabular-nums}
+#analytics h2{margin:0;letter-spacing:-.5px}
+#analytics .dashhead h2{font-size:26px;margin-top:5px}
+#analytics .row{gap:9px;flex-wrap:wrap}
+#analytics select{font-size:13px;height:34px}
+#analytics p{margin-top:12px}
+#numbers,.charts{display:grid;gap:15px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#numbers{grid-template-columns:repeat(4,1fr);margin:20px 0}
+#numbers div,.charts section{background:#0e191b;border:1px solid var(--edge);border-radius:15px;padding:19px}
+#numbers b{display:block;font-size:29px;font-weight:500;margin-top:5px}
+#analytics svg{width:100%;display:block;overflow:visible}
+.legend{display:flex;gap:15px;flex-wrap:wrap;margin:18px 0 7px;font-size:12px}
+.legend i{margin-right:5px}
+#heat,#generations,#rates{margin-top:18px}
+#generations{max-height:232px;overflow:auto}
+#analytics table{width:100%;border-spacing:4px;font-size:12px;text-align:center}
+#analytics td{padding:9px 2px;border-radius:5px}
+#analytics th{color:#b4c6c5;font-weight:500}
+#analytics th:first-child{text-align:left}
+.band,.rateRow{display:grid;grid-template-columns:42px 1fr 65px;align-items:center;gap:10px;font:12px monospace;margin:10px 0}
+.band div,.rateRow div{height:23px;display:flex;background:#1b2b2d;border-radius:5px;overflow:hidden}
+.band span,.rateRow span{display:block}
+.rateRow{grid-template-columns:22px 1fr 54px 96px}
+.rateRow span{background:#9bd9ff;border-radius:4px}
+.rateRow em{color:#a8b9b9;text-align:right;font-style:normal}
+#outcome{align-self:flex-start;margin-top:15px}
+.endnote{padding:9px}
+@media(max-width:850px){.charts{grid-template-columns:1fr}#numbers{grid-template-columns:repeat(2,1fr)}#analytics{padding:15px}#numbers div,.charts section{padding:13px}header{flex-wrap:wrap;gap:10px}nav{flex-wrap:wrap}}
+@media(max-width:500px){#analytics table{font-size:11px;border-spacing:2px}#analytics small{letter-spacing:.7px}#analytics .row{gap:6px}.rateRow{grid-template-columns:15px 1fr 45px 83px;gap:5px}}

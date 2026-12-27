@@ -62,6 +62,7 @@ class World {
  this.life.push({id:++this.id,gen,genes,bias,action:"Newborn",
    memory:{speed:0,sight:0},contexts:{},mutationCount:0,samples:0,balance:0,history:new Float64Array(301),
    since:this.tick,trial:null,ready:this.tick+30*this.p.maturity,exchanges:0,cells:[{x,y,a:this.rand()*6.283,energy,flash:0}]})
+ this.metrics?.born(this.life.at(-1))
  }
  // Hunger shifts the preferred balance toward sight and away from costly speed.
  ideal(o,key){
@@ -223,6 +224,7 @@ class World {
          partner.latest=event
          partner.ready=this.tick+30*(accepted?p.delay:p.retry)
          if(accepted){
+           this.metrics?.swap(partner)
            this.beginTrial(partner,key,partner===a?to:from,partner===a?ctxA:ctxB)
            partner.cells[0].energy-=p.fee
            partner.lastTrade=this.tick
@@ -264,10 +266,13 @@ class World {
  c.energy=Math.min(Math.max(120,p.split),c.energy-cost)
  // Gross foraging return, excluding transfers to offspring and the separately priced fee.
  this.observe(o,(best<p.reach**2?p.meal:0)-cost)
- if(c.energy>=p.split&&this.life.length<250){c.energy/=2;this.add(c.x,c.y,c.energy,o.gen+1,o);this.life.at(-1).cells[0].a=c.a+Math.PI;this.births++}
+ const divides=c.energy>=p.split&&this.life.length<250
+ this.metrics?.exposure(o,best<p.reach**2,divides,c.energy<=0)
+ if(divides){c.energy/=2;this.add(c.x,c.y,c.energy,o.gen+1,o);this.life.at(-1).cells[0].a=c.a+Math.PI;this.births++}
  if(c.energy<=0){this.life.splice(i,1);this.deaths++}
  }
  if(this.exchangeEnabled&&this.tick%3===0)this.trade()
+ if(this.tick%30===0)this.metrics?.record(this)
  }
 }
 if(typeof module!=='undefined')module.exports=World
