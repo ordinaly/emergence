@@ -28,3 +28,12 @@
 #runList button{height:27px;font-size:12px}
 #runList th{position:sticky;top:0;background:#101d20}
 @media(max-width:800px){.labGrid{grid-template-columns:1fr}#laboratory .labResults section{padding:14px}.labTop h2{font-size:22px!important}}
+#matrix{overflow:auto}
+#matrix table{min-width:340px}
+#matrix th,#matrix td{text-align:center;padding:5px 2px}
+#matrix button{width:100%;min-width:44px;margin:0;font:600 14px system-ui;padding:9px 0;border-radius:6px}
+#matrix .gain{background:#123d36;color:#94f3cb}
+#matrix .loss{background:#402b29;color:#ffb899}
+#matrix [aria-pressed=true]{outline:2px solid white;outline-offset:-2px}
+#reference small{color:#a4b9b8}
+#estimate{color:#d4f1eb}

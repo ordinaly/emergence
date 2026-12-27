@@ -24,7 +24,7 @@ dialog label{font:14px system-ui;color:#deeae6}dialog input[type=range]{margin:5
 @media(max-width:600px){header{flex-wrap:wrap;gap:9px}nav{flex-wrap:wrap}dialog article{padding:12px}dialog footer{padding:10px}}
 button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:12px}#market h2{font-size:15px}#weather{white-space:pre-line;color:#b9ded2}#climateSettings{margin-bottom:12px}#environment{color:var(--mint)}
 </style><link rel="stylesheet" href="analytics.css"><link rel="stylesheet" href="lab.css">
-<header><h1><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#8cf1c0" stroke-width="1.8"><circle cx="18" cy="18" r="15"/><ellipse cx="18" cy="18" rx="7" ry="15" transform="rotate(45 18 18)"/><circle cx="14" cy="22" r="3" fill="#8cf1c0"/><circle cx="23" cy="13" r="2"/></svg>Emergence <small>v0.14</small></h1>
+<header><h1><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="#8cf1c0" stroke-width="1.8"><circle cx="18" cy="18" r="15"/><ellipse cx="18" cy="18" rx="7" ry="15" transform="rotate(45 18 18)"/><circle cx="14" cy="22" r="3" fill="#8cf1c0"/><circle cx="23" cy="13" r="2"/></svg>Emergence <small>v0.15</small></h1>
 <nav><button id="openLab">Laboratory</button><button id="viewStats">Analytics</button><button id="configure">☷ Parameters</button><button id="reset" title="Restart original world" aria-label="Restart original world">↺</button><select id="speed" aria-label="Simulation speed"><option>0.5×</option><option selected>1×</option><option>2×</option><option>5×</option></select><button id="pause">Ⅱ　Pause</button></nav></header>
 <main><section><div class="field"><canvas id="pond" width="1800" height="1260" aria-label="Living ecosystem"></canvas></div>
 <footer class="row"><div class="tools"><button class="active">◎ Inspect</button><button>＋ Food</button><button>＋ Organism</button></div><span class="mono" id="clock"></span></footer><p id="hint">Select a cell to see its traits and current behaviour.</p></section>
@@ -82,6 +82,8 @@ button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:1
  <form id="protocol">
  <fieldset id="labFields">
  <label>Experiment<select id="design">
+ <option value="complexity">Cost vs source complexity</option>
+ <option value="sensitivity">Sensitivity to initial position</option>
  <option value="upkeep">Evolving cognition · free vs paid</option>
  <option value="prediction">C0 Reactive vs C2 Predictive</option>
  <option value="forecast">C1 Spatial vs C2 Predictive</option>
@@ -98,6 +100,14 @@ button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:1
  <p id="protocolNote"></p>
  <label>Starting population<select id="sourcePop"><option value="fresh">Fresh founders</option><option value="current">Copy current population</option><option value="saved">Saved population</option></select></label>
  <label id="targetLabel">Test environment<select id="destination"><option value="dynamic">Dynamic</option><option value="stable">Stable</option></select></label>
+ <div id="landscape">
+ <div class="labInputs">
+ <label>Food patches<select id="patchCount"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option></select></label>
+ <label>Upkeep<input type="number" id="cost" min="0" max="60" value="12" required></label>
+ </div>
+ <label id="initialLabel">Cognitive investment<select id="initial"><option value="mixed">Mixed founders</option><option value="cold">Start everyone at level 1</option></select></label>
+ <label id="shiftLabel">First cell shift (world units)<select id="shift"><option>0.001</option><option selected>0.1</option><option>1</option></select></label>
+ </div>
  <div class="labInputs" id="stress" hidden>
  <label>Base food / s<input id="supplyRate" type="number" min="0" max="20" step="0.5" value="2.5" required></label>
  <label>Volatility (%)<input id="fluctuation" type="number" min="0" max="100" value="100" required></label>
@@ -119,6 +129,13 @@ button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:1
  <p>One local slot. Saving replaces the slot. Transplants copy current trait levels into new founders. Energy, positions, ancestry and memory reset.</p></article>
  </section>
  <div class="labResults">
+ <section id="reference">
+ <div class="row"><h2>When does memory pay?</h2><span class="mono" id="bits"></span></div>
+ <p>Reference study · 60 seeds per setting · 160 seconds · mixed founders. Values show mean living cells gained or lost against reactive controls. Select a value to try its settings.</p>
+ <div id="matrix"></div>
+ <p id="estimate"></p>
+ <small>Study defaults only · 2.5 food/s · 100% volatility. The fitted break-even near 3 failed on 80 fresh seeds across 1, 4, 8 and 16 sources (−0.64 cells at upkeep 3). Your runs appear below.</small>
+ </section>
  <section>
  <div class="row"><h2 id="progressTitle">Ready</h2><span class="mono" id="labCount"></span></div>
  <progress id="labProgress" value="0" max="1"></progress>
@@ -136,4 +153,4 @@ button:disabled{opacity:.4;cursor:default}#trades{white-space:nowrap;font-size:1
 <article><label class="row">Environment<select id="environment"><option value="dynamic">Dynamic</option><option value="stable">Stable · v0.7</option></select></label><br><div id="tabs"></div><div id="controls"></div><p id="note"></p></article>
 <footer><button id="defaults">Defaults</button><button id="apply">Apply live</button><button class="active" id="restart">Apply &amp; restart</button></footer></dialog>
 <dialog id="log"><header><h2 id="logTitle">Trade decisions</h2><button id="closeLog">Close</button></header><article><p id="logHelp">Each score measures how much closer the new trait gets to the cell’s ideal, weighted by its value per level, minus the fee, plus memory and risk adjustments. Both scores must exceed the minimum in mutual mode. Only completed swaps cost energy. Context flags compare the outcome with general memory alone.</p><div id="historyList"></div></article></dialog>
-<script src="world.js"></script><script src="lineage.js"></script><script src="metrics.js"></script><script src="ui.js"></script><script src="analytics.js"></script><script src="families.js"></script><script src="settings.js"></script><script src="trials.js"></script><script src="lab.js"></script></html>
+<script src="world.js"></script><script src="lineage.js"></script><script src="metrics.js"></script><script src="ui.js"></script><script src="analytics.js"></script><script src="families.js"></script><script src="settings.js"></script><script src="trials.js"></script><script src="study.js"></script><script src="lab.js"></script></html>

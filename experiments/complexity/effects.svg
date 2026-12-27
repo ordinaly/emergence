@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="414" viewBox="0 0 820 414" role="img" aria-labelledby="title">
+<title id="title">Population gain over reactive controls by source entropy and upkeep</title>
+<rect width="820" height="414" fill="#0e191b" rx="16"/>
+<g font-family="system-ui,sans-serif" fill="#daeae7" font-size="14">
+<text x="32" y="37" font-size="21" font-weight="bold">Does memory pay for itself?</text>
+<text x="32" y="63">Mean living cells above or below reactive controls · 60 seeds · paired 95% intervals</text>
+<path d="M75 318H785" stroke="#8ca9aa" opacity="0.2"/><text x="48" y="323">-3</text>
+<path d="M75 281H785" stroke="#8ca9aa" opacity="0.2"/><text x="48" y="286">-2</text>
+<path d="M75 244H785" stroke="#8ca9aa" opacity="0.2"/><text x="48" y="249">-1</text>
+<path d="M75 207H785" stroke="#8ca9aa" opacity="1"/><text x="48" y="212">0</text>
+<path d="M75 170H785" stroke="#8ca9aa" opacity="0.2"/><text x="48" y="175">1</text>
+<path d="M75 133H785" stroke="#8ca9aa" opacity="0.2"/><text x="48" y="138">2</text>
+<text x="143" y="363" text-anchor="middle">0 bits · 1 source</text>
+<text x="285" y="363" text-anchor="middle">1 bits · 2 sources</text>
+<text x="427" y="363" text-anchor="middle">2 bits · 4 sources</text>
+<text x="569" y="363" text-anchor="middle">3 bits · 8 sources</text>
+<text x="711" y="363" text-anchor="middle">4 bits · 16 sources</text>
+<circle cx="315" cy="96" r="5" fill="#8cf1c0"/><text x="327" y="101">Upkeep 0</text>
+<path d="M119 169.4524V221.1414" stroke="#8cf1c0" stroke-width="2"/><circle cx="119" cy="195.2969" r="5" fill="#8cf1c0"/>
+<path d="M261 153.9235V226.5138" stroke="#8cf1c0" stroke-width="2"/><circle cx="261" cy="190.22050000000002" r="5" fill="#8cf1c0"/>
+<path d="M403 169.3155V231.7086" stroke="#8cf1c0" stroke-width="2"/><circle cx="403" cy="200.5139" r="5" fill="#8cf1c0"/>
+<path d="M545 124.8341V191.7634" stroke="#8cf1c0" stroke-width="2"/><circle cx="545" cy="158.3006" r="5" fill="#8cf1c0"/>
+<path d="M687 183.9971V230.49869999999999" stroke="#8cf1c0" stroke-width="2"/><circle cx="687" cy="207.2479" r="5" fill="#8cf1c0"/>
+<circle cx="465" cy="96" r="5" fill="#ffc06c"/><text x="477" y="101">Upkeep 6</text>
+<path d="M143 202.4564V270.3958" stroke="#ffc06c" stroke-width="2"/><circle cx="143" cy="236.4261" r="5" fill="#ffc06c"/>
+<path d="M285 205.5866V257.0425" stroke="#ffc06c" stroke-width="2"/><circle cx="285" cy="231.3127" r="5" fill="#ffc06c"/>
+<path d="M427 194.7419V266.4146" stroke="#ffc06c" stroke-width="2"/><circle cx="427" cy="230.5764" r="5" fill="#ffc06c"/>
+<path d="M569 186.4687V246.5641" stroke="#ffc06c" stroke-width="2"/><circle cx="569" cy="216.5164" r="5" fill="#ffc06c"/>
+<path d="M711 227.387V291.8669" stroke="#ffc06c" stroke-width="2"/><circle cx="711" cy="259.6251" r="5" fill="#ffc06c"/>
+<circle cx="615" cy="96" r="5" fill="#c2a1ff"/><text x="627" y="101">Upkeep 12</text>
+<path d="M167 253.64589999999998V322.7952" stroke="#c2a1ff" stroke-width="2"/><circle cx="167" cy="288.2187" r="5" fill="#c2a1ff"/>
+<path d="M309 249.7276V315.8762" stroke="#c2a1ff" stroke-width="2"/><circle cx="309" cy="282.8019" r="5" fill="#c2a1ff"/>
+<path d="M451 261.8969V335.4196" stroke="#c2a1ff" stroke-width="2"/><circle cx="451" cy="298.65639999999996" r="5" fill="#c2a1ff"/>
+<path d="M593 227.5868V291.8114" stroke="#c2a1ff" stroke-width="2"/><circle cx="593" cy="259.6991" r="5" fill="#c2a1ff"/>
+<path d="M735 248.255V302.7893" stroke="#c2a1ff" stroke-width="2"/><circle cx="735" cy="275.5203" r="5" fill="#c2a1ff"/>
+<text x="410" y="394" text-anchor="middle" fill="#a2b9b8">Entropy of the food source label</text></g></svg>

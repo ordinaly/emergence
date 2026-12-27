@@ -50,7 +50,11 @@ class World {
  this.lessons=0
  this.changed=0
  this.recent=[]
- this.patches=Array.from({length:this.p.patches},()=>[this.rand()*1000,this.rand()*700])
+ // Controlled landscapes keep food draws independent of behaviour and patch count.
+ this.patchSeed=seed^0x9ae5c
+ this.foodSeed=seed^0xe170b
+ const point=()=>this.p.controlled?this.envRandom('patchSeed'):this.rand()
+ this.patches=Array.from({length:this.p.patches},()=>[point()*1000,point()*700])
  this.climate()
  for(let i=0;i<this.p.food;i++)this.grow()
  for(let i=0;i<count;i++)this.add()
@@ -100,14 +104,15 @@ class World {
  grow(x,y){
  if(this.food.length>=550)return
  const natural=x==null&&this.tick>0
- if(x==null){let [a,b]=this.patches[Math.floor(this.rand()*this.p.patches)]
- if(this.rand()<this.p.cluster/100){x=a+(this.rand()+this.rand()-1)*100;y=b+(this.rand()+this.rand()-1)*90}
- else{x=this.rand()*1000;y=this.rand()*700}}
+ const draw=()=>this.p.controlled?this.envRandom('foodSeed'):this.rand()
+ if(x==null){let [a,b]=this.patches[Math.floor(draw()*this.p.patches)]
+ if(draw()<this.p.cluster/100){x=a+(draw()+draw()-1)*100;y=b+(draw()+draw()-1)*90}
+ else{x=draw()*1000;y=draw()*700}}
  x=(x+1000)%1000
  y=(y+700)%700
  if(natural&&this.p.dynamic&&x>=500&&this.envRandom('regionSeed')<this.p.contrast/100)x-=500
  if(this.inDrought(x,y))return
- this.food.push({x,y,r:1.8+this.rand()*2})
+ this.food.push({x,y,r:1.8+draw()*2})
  if(natural)this.grown++
  }
  add(x=this.rand()*1000,y=this.rand()*700,energy=this.p.energy,gen=1,parent=null){
@@ -133,7 +138,7 @@ class World {
      value+=value===1?1:value===5?-1:draw()<.5?-1:1
      this.mindMutations++
    }
-   genes[key]=value
+   genes[key]=!parent&&this.p.coldStart&&key==='investment'?1:value
  }
  this.preferenceSeed=(Math.imul(this.preferenceSeed,1664525)+1013904223)>>>0
  const bias=this.preferenceSeed/2147483648-1

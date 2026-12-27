@@ -10,12 +10,16 @@ Open [dist/index.html](dist/index.html) in a browser. No build or dependencies a
 
 Choose **Start with food only**, then **Add 5 organisms**. Use **Inspect** to follow one cell. Lower food growth to zero, watch its energy, then restore growth. The chart shows food and population over the last minute of simulated time.
 
-## Model · v0.14
+## Model · v0.15
 
 - [world.js](dist/world.js) runs 30 fixed steps per simulated second. The default is seed 47, 210 food particles and 18 organisms. Restart repeats that initial state.
 - Each organism has one cell. Cells wander or steer toward nearby food, gaining a base 16 per meal before regional modifiers. At 112 energy a cell divides, sharing its energy equally. At zero it dies.
 - The world holds up to 550 food particles and 250 organisms. Division requires no partner. Multicellularity is future work.
 - [ui.js](dist/ui.js) handles browser controls, the Canvas renderer and the population chart. The files in dist are the editable source.
+
+## Complexity and sensitivity
+
+Open **Laboratory → Cost vs source complexity** to compare evolving memory against reactive controls. Select a cell in the reference grid to set patch count and upkeep. Try starting every founder at investment level 1. **Sensitivity to initial position** shifts one founder and plots the mean absolute population gap across paired worlds. These protocols use stationary sources, independent food placement, no droughts and no regional contrast. [Study, fitted equations and replication](experiments/complexity/README.md).
 
 ## Individual cognition
 
